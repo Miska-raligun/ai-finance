@@ -176,16 +176,9 @@ def budget_remain(month: str = "", category: str = "") -> str:
 
 @mcp.tool()
 def analyze_spend(month: str = "") -> str:
-    """消费分析，返回指定月份支出/收入排行。month:YYYY-MM(默认当月)。"""
-    if not month: month = datetime.now().strftime("%Y-%m")
-    db = get_db()
-    spend = db.execute("SELECT category,SUM(amount) as t FROM records WHERE strftime('%Y-%m', date)=? AND user_id=? AND deleted_at IS NULL GROUP BY category ORDER BY t DESC LIMIT 5", (month, uid())).fetchall()
-    income = db.execute("SELECT category,SUM(amount) as t FROM income WHERE strftime('%Y-%m', date)=? AND user_id=? AND deleted_at IS NULL GROUP BY category ORDER BY t DESC LIMIT 5", (month, uid())).fetchall()
-    r = f"📊 {month}财务分析：\n\n💸 支出排行：\n"
-    r += "\n".join(f"  {x['category']}：¥{x['t']:.2f}" for x in spend) if spend else "  暂无支出"
-    r += "\n\n💰 收入排行：\n"
-    r += "\n".join(f"  {x['category']}：¥{x['t']:.2f}" for x in income) if income else "  暂无收入"
-    return r
+    """消费分析：指定月份的总支出/总收入、分类排行和环比。month:YYYY-MM(默认当月)。"""
+    # 和聊天里的「本月分析」同一份实现:先给全部分类的总额,排行只列前几名
+    return handlers.analyze_spend(uid(), {"月份": month} if month else {})
 
 @mcp.tool()
 def list_categories() -> str:
