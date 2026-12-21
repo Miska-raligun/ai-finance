@@ -8,6 +8,8 @@
 
 查看当前生效的配置(密钥打码):   python config.py
 取单个值(部署脚本用):            python config.py DEPLOY_BRANCH
+新建 .env(随机 SECRET_KEY):       python config.py --init-env
+打印 .env 模板:                    python config.py --env-template
 """
 from __future__ import annotations
 
@@ -87,7 +89,7 @@ _SETTINGS: dict[str, Setting] = {
                          "/api/users", "/api/investment", "/api/reports", "/api/profile",
                          "/api/export", "/api/admin", "/api/recurring", "/api/receipts",
                          "/api/anon", "/api/decide", "/api/checkup", "/api/trips",
-                         "/api/public", "/api/ai-jobs", "/api/health"],
+                         "/api/public", "/api/ai-jobs"],
                         _list, "不经安全判定、不计频率的路径前缀,逗号分隔"),
     "WAF_RATE_LIMIT": _S(60, int, "非白名单路径:窗口内每个 IP 最多请求数,超过即封"),
     "WAF_RATE_WINDOW": _S(60, int, "上面那个窗口的长度(秒)"),
@@ -122,12 +124,17 @@ _SETTINGS: dict[str, Setting] = {
     "DEPLOY_BRANCH": _S("main", str, "部署哪个分支"),
     "DEPLOY_SERVICES": _S(["jzflask", "ai-finance-mcp", "ai-finance-minimax-mcp"], _list,
                           "部署后要重启的 systemd 服务,逗号分隔;不存在的会跳过"),
-    "DEPLOY_HEALTH_URL": _S("http://127.0.0.1:5000/api/health", str, "部署后检查的健康地址"),
+    "DEPLOY_HEALTH_URL": _S("http://127.0.0.1:5000/api/heartbeat", str, "部署后检查的健康地址"),
     "DEPLOY_KEEP_ASSETS_DAYS": _S(14, int,
                                   "前端旧版本静态文件保留天数(部署前打开的页面还能加载)"),
     "BACKUP_DIR": _S(str(BACKEND_DIR / "logs" / "backups"), str, "数据库备份目录"),
     "BACKUP_KEEP": _S(14, int, "数据库备份保留份数"),
+    "PIP_INDEX_URL": _S("", str, "pip 镜像地址;留空用官方 PyPI(服务器访问 PyPI 慢时再填)"),
+    "NPM_REGISTRY": _S("", str, "npm 镜像地址;留空用官方源"),
 }
+
+# 新部署时 .env 里必须填的项(其余都有能用的默认值)
+_REQUIRED = ("SECRET_KEY", "DEEPSEEK_API_KEY")
 
 
 def __getattr__(name: str) -> Any:
@@ -164,10 +171,59 @@ def describe() -> list[tuple[str, str, str]]:
     return out
 
 
+def _env_value(v: Any) -> str:
+    if isinstance(v, bool):
+        return "1" if v else "0"
+    if isinstance(v, list):
+        return ",".join(v)
+    if isinstance(v, dict):
+        return json.dumps(v, ensure_ascii=False)
+    return str(v)
+
+
+def env_template(secret_key: str = "") -> str:
+    """.env 模板:必填项放最前面,其余注释掉并写上默认值,要改哪项去掉 # 即可。"""
+    lines = ["# 本文件由 `python config.py --init-env` 生成。每一项的含义见 backend/config.py。",
+             "# 只写要改的项;没写的用默认值。改完重启服务生效。", "",
+             "# ── 必填 ──"]
+    for name in _REQUIRED:
+        lines += [f"# {_SETTINGS[name].doc}",
+                  f"{name}={secret_key if name == 'SECRET_KEY' else ''}"]
+    lines += ["", "# ── 可选(去掉行首 # 再改)──"]
+    for name, s in _SETTINGS.items():
+        if name in _REQUIRED:
+            continue
+        default = "" if s.secret else _env_value(s.default)
+        if name in ("DB_FILE", "LOG_DIR", "BACKUP_DIR"):
+            default = ""     # 默认值是本机绝对路径,别写死进模板
+        lines += [f"# {s.doc}", f"# {name}={default}"]
+    return "\n".join(lines) + "\n"
+
+
+def init_env(path: Path = BACKEND_DIR / ".env") -> bool:
+    """.env 不存在就按模板建一个(随机生成 SECRET_KEY);已存在什么也不做。"""
+    if path.exists():
+        return False
+    import secrets
+    path.write_text(env_template(secrets.token_hex(32)), encoding="utf-8")
+    path.chmod(0o600)
+    return True
+
+
 if __name__ == "__main__":
-    if len(sys.argv) > 1:
-        v = __getattr__(sys.argv[1])
-        print(" ".join(v) if isinstance(v, list) else (json.dumps(v) if isinstance(v, dict) else v))
+    args = sys.argv[1:]
+    if args == ["--env-template"]:
+        print(env_template(), end="")
+    elif args == ["--init-env"]:
+        created = init_env()
+        print(f"已创建 {BACKEND_DIR / '.env'}(SECRET_KEY 已随机生成),请填写 DEEPSEEK_API_KEY"
+              if created else f"{BACKEND_DIR / '.env'} 已存在,未改动")
+    elif args == ["--missing"]:
+        # 部署脚本用:列出还没填的必填项
+        print(" ".join(n for n in _REQUIRED if not __getattr__(n)))
+    elif args:
+        v = __getattr__(args[0])
+        print(" ".join(v) if isinstance(v, list) else _env_value(v))
     else:
         for n, v, d in describe():
             print(f"{n:28} {v[:60]:60}  # {d}")

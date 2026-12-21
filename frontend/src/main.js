@@ -36,9 +36,9 @@ import '@/styles/themes.css'
     }
   } catch { /* localStorage 不可用时降级为默认 */ }
 })()
-// 部署新版本后，已经打开的页面（或缓存里的旧 index）还指着上一版的分包文件名，
-// 那些文件已被删掉：样式表取不到时页面只剩内容、框架全散。Vite 在分包 / 样式
-// 加载失败时会发 vite:preloadError，这里整页刷新一次换成新版本。
+// 部署新版本后，已经打开的页面还指着上一版的分包文件名。deploy.sh 会把旧版本的
+// 文件保留一段时间（DEPLOY_KEEP_ASSETS_DAYS），这里是兜底：分包 / 样式真取不到时
+// Vite 会发 vite:preloadError，整页刷新一次换成新版本。
 // 30 秒内只刷一次，免得服务器真出问题时陷入无限刷新。
 window.addEventListener('vite:preloadError', (event) => {
   try {

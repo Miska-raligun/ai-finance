@@ -12,3 +12,8 @@
 /backend/logs/
 /backend/uploads/
 /backend/records.db-*
+
+# 前端构建产物:deploy.sh 在服务器上构建,不进仓库
+/frontend/dist/
+/frontend/dist.new/
+/frontend/dist.old/

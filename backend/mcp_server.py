@@ -9,6 +9,7 @@ AI Finance MCP Server - 为 Agent 提供直接调用记账工具的 MCP 接口
 (记账、登记资产、新建目标)在 MCP 里直接执行。
 """
 import functools
+import inspect
 import logging
 import os
 import sys
@@ -39,6 +40,10 @@ def _expose(t):
     def run(**kwargs):
         with _ctx_app.app_context(), acting_as(_request_user.get()):
             return result_text(t.fn(**kwargs))
+    # 参数沿用原函数的(MCP 据此生成参数说明),返回值改成 str:我们返回的是文字。
+    # 不改的话 FastMCP 看到 -> dict 会要求结构化输出,调用直接报错。
+    run.__signature__ = inspect.signature(t.fn).replace(return_annotation=str)
+    run.__annotations__ = {**t.fn.__annotations__, "return": str}
     mcp.tool(name=t.name, description=t.description)(run)
 
 

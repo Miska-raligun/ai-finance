@@ -1,110 +1,265 @@
-#!/bin/bash
-set -e
+#!/usr/bin/env bash
+# 一键部署 / 更新(服务器上用)。
+#
+#   sudo ./deploy.sh                 更新到 DEPLOY_BRANCH(默认 main)最新版并重启
+#   sudo ./deploy.sh --ref <提交>    部署指定提交或分支(回滚就用它)
+#   sudo ./deploy.sh --force         有本地改动时先 git stash 收起来再部署
+#   sudo bash deploy.sh --dir <仓库>  脚本不在仓库里时(比如第一次从 origin/main 取出来跑)
+#
+# 做的事,按顺序:
+#   1. 检查环境(git / python3 / Node 18+),有本地改动就停下(什么都没动)
+#   2. 拉代码、切到目标版本
+#   3. Python 虚拟环境和依赖;第一次部署时生成 backend/.env
+#   4. 备份数据库(tools/backup_db.py)
+#   5. 构建前端到临时目录,再整体换上;旧版本的静态文件保留几天,
+#      部署前就打开着的页面还能加载它们
+#   6. 重启 systemd 服务(DEPLOY_SERVICES,没有的跳过),检查健康地址
+#
+# 配置都在 backend/config.py(值写在 backend/.env),这里读 DEPLOY_* / PIP_INDEX_URL / NPM_REGISTRY。
+# 数据库迁移在服务启动时自动执行。
+set -euo pipefail
+umask 022    # 构建出来的文件要让 Nginx 读得到
 
-echo "[start] Deploy script started..."
-
-BACKEND_LOG="backend.log"
-MCP_LOG="mcp.log"
-MINIMAX_MCP_LOG="minimax_mcp.log"
-FRONTEND_LOG="frontend.log"
-
-# 重启前自动备份 DB；失败不阻断部署，只记 warning。
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-if [ -x "$SCRIPT_DIR/scripts/backup_db.sh" ] && command -v sqlite3 >/dev/null 2>&1 \
-   && [ -f "$SCRIPT_DIR/backend/records.db" ]; then
-  echo "[backup] 重启前自动备份数据库..."
-  "$SCRIPT_DIR/scripts/backup_db.sh" || echo "[backup] ⚠️ 备份失败，继续部署"
-fi
-
-# === Backend Setup ===
-pushd backend >/dev/null
-
-for PORT in 5000 5001 5002; do
-  PID=$(lsof -ti:$PORT 2>/dev/null || true)
-  if [ -n "$PID" ]; then
-    echo "[backend] Port $PORT in use. Killing process $PID..."
-    kill -9 $PID
-  fi
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REF=""
+FORCE=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --ref) REF="${2:?--ref 后面要跟提交或分支}"; shift 2 ;;
+    --force) FORCE=1; shift ;;
+    --dir) ROOT="$(cd "${2:?--dir 后面要跟仓库目录}" && pwd)"; shift 2 ;;
+    -h|--help) sed -n '2,21p' "${BASH_SOURCE[0]}"; exit 0 ;;
+    *) echo "不认识的参数:$1(看 --help)" >&2; exit 2 ;;
+  esac
 done
+[ -d "$ROOT/.git" ] || { echo "$ROOT 不是仓库目录(用 --dir 指定)" >&2; exit 2; }
 
-if [ ! -d "venv" ]; then
-  echo "[backend] Creating virtual environment..."
-  python3 -m venv venv
-fi
+BACKEND="$ROOT/backend"
+FRONTEND="$ROOT/frontend"
+VENV="$BACKEND/venv"
+PY="$VENV/bin/python"
+TS="$(date +%Y%m%d-%H%M%S)"
 
-echo "[backend] Activating virtual environment..."
-source venv/bin/activate
+step() { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
+info() { printf '    %s\n' "$*"; }
+warn() { printf '\033[1;33m    ⚠ %s\033[0m\n' "$*"; }
+die()  { printf '\033[1;31m✗ %s\033[0m\n' "$*" >&2; exit 1; }
 
-echo "[backend] Installing Python dependencies..."
-pip install --upgrade pip -i https://pypi.tuna.tsinghua.edu.cn/simple --timeout 100
-pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple --timeout 100
-
-echo "[backend] Starting Waitress on port 5000..."
-waitress-serve --host=0.0.0.0 --port=5000 app:app > "../$BACKEND_LOG" 2>&1 &
-BACKEND_PID=$!
-echo "[backend] Backend running (PID $BACKEND_PID)"
-
-echo "[mcp] Starting MCP server on port 5001..."
-python mcp_server.py > "../$MCP_LOG" 2>&1 &
-MCP_PID=$!
-echo "[mcp] MCP server running (PID $MCP_PID)"
-
-echo "[minimax-mcp] Starting MiniMax MCP server on port 5002..."
-python minimax_mcp_server.py > "../$MINIMAX_MCP_LOG" 2>&1 &
-MINIMAX_MCP_PID=$!
-echo "[minimax-mcp] MiniMax MCP server running (PID $MINIMAX_MCP_PID)"
-
-deactivate
-popd >/dev/null
-
-# === Frontend Setup ===
-cd frontend
-
-if [ ! -d "node_modules" ]; then
-  echo "[frontend] Installing Node.js dependencies..."
-  npm install
-fi
-
-echo "[frontend] Starting Vite dev server..."
-npm run dev > "../$FRONTEND_LOG" 2>&1 &
-FRONTEND_PID=$!
-echo "[frontend] Frontend running (PID $FRONTEND_PID)"
-cd ..
-
-echo ""
-echo "=========================================="
-echo "  Frontend     : http://localhost:5173"
-echo "  Backend      : http://localhost:5000"
-echo "  MCP SSE      : http://localhost:5001/mcp/sse"
-echo "  MiniMax MCP  : http://localhost:5002/mcp/sse"
-echo "=========================================="
-
-# 启动后健康检查：30 次 × 2s = 60s 窗口内，/api/heartbeat 任一次 200 就算通过。
-# 全失败则杀掉所有刚拉起的进程并以非零退出，避免坏版本在线却看不见。
-echo "[health] 等待后端就绪..."
-HEALTH_OK=0
-for i in $(seq 1 30); do
-  if curl -fsS -o /dev/null -m 2 http://127.0.0.1:5000/api/heartbeat 2>/dev/null; then
-    echo "[health] ✅ 后端就绪（第 $i 次探活通过）"
-    HEALTH_OK=1
-    break
+# 用 root 跑时,git / pip / npm 以对应目录的属主身份执行:
+# 不会在仓库里留下 root 的文件,也不会触发 git 的 "dubious ownership"。
+as_owner() {
+  local path="$1"; shift
+  local owner
+  owner="$(stat -c %U "$path")"
+  if [ "$(id -u)" = 0 ] && [ "$owner" != root ]; then
+    # 代理和自定义证书的环境变量要带过去,不然 pip / npm 在有代理的机器上连不上
+    sudo -u "$owner" -H --preserve-env="$KEEP_ENV" -- "$@"
+  else
+    "$@"
   fi
-  sleep 2
-done
+}
+KEEP_ENV="http_proxy,https_proxy,no_proxy,HTTP_PROXY,HTTPS_PROXY,NO_PROXY,SSL_CERT_FILE,\
+REQUESTS_CA_BUNDLE,PIP_CERT,PIP_CONFIG_FILE,NODE_EXTRA_CA_CERTS,NPM_CONFIG_USERCONFIG,\
+npm_config_https_proxy,npm_config_noproxy"
+git_() { as_owner "$ROOT" git -C "$ROOT" "$@"; }
+# 路径还不存在时,按离它最近的已存在的上级目录算属主
+nearest() { local p="$1"; while [ ! -e "$p" ]; do p="$(dirname "$p")"; done; printf '%s' "$p"; }
 
-if [ "$HEALTH_OK" != "1" ]; then
-  echo "[health] ❌ 60s 内 /api/heartbeat 始终不响应，部署失败。"
-  echo "[health] 杀掉所有刚拉起的进程；请查看 $BACKEND_LOG 找原因。"
-  echo "[health] 若数据库出问题，最近一次备份在 backend/backups/ 下，"
-  echo "[health] 可用 scripts/backup_db.sh 的逆操作恢复。"
-  kill $BACKEND_PID $MCP_PID $MINIMAX_MCP_PID $FRONTEND_PID 2>/dev/null || true
-  exit 1
+# 读配置:新代码里有 config.py 且虚拟环境可用时读它;否则用给定的默认值
+cfg() {
+  local val
+  if [ -x "$PY" ] && [ -f "$BACKEND/config.py" ] && val="$("$PY" "$BACKEND/config.py" "$1" 2>/dev/null)"; then
+    printf '%s' "$val"
+  else
+    printf '%s' "${2:-}"
+  fi
+}
+
+# ── 1. 检查 ─────────────────────────────────────────────────────────
+step "检查环境"
+command -v git >/dev/null || die "没有 git"
+command -v python3 >/dev/null || die "没有 python3"
+command -v node >/dev/null && command -v npm >/dev/null \
+  || die "没有 Node.js。前端在服务器上构建,需要 Node 18 以上,装好后重新运行。"
+NODE_MAJOR="$(node -p 'process.versions.node.split(".")[0]')"
+[ "$NODE_MAJOR" -ge 18 ] || die "Node 版本是 $(node -v),需要 18 以上"
+info "git $(git --version | awk '{print $3}') · $(python3 --version) · Node $(node -v)"
+
+# 提示里要让用户重跑的命令:脚本不在仓库里时(第一次从 origin/main 取出来跑)带上 --dir
+SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
+if [ "$(dirname "$SELF")" = "$ROOT" ]; then RERUN="sudo ./deploy.sh"; else RERUN="sudo bash $SELF --dir $ROOT"; fi
+
+LOCAL_CHANGES="$(git_ status --porcelain --untracked-files=no -- . ':(exclude)frontend/dist')"
+if [ -n "$LOCAL_CHANGES" ]; then
+  as_owner "$(nearest "$BACKEND/logs")" mkdir -p "$BACKEND/logs"
+  PATCH="$BACKEND/logs/local-changes-$TS.patch"
+  git_ diff -- . ':(exclude)frontend/dist' | as_owner "$BACKEND/logs" tee "$PATCH" >/dev/null
+  echo "$LOCAL_CHANGES" | sed 's/^/    /'
+  if [ "$FORCE" != 1 ]; then
+    die "上面这些文件在服务器上被改过(改动已另存到 $PATCH),这次没有做任何改动。
+  配置请写进 backend/.env,不要改代码文件(名字和含义见 backend/config.py)。
+  把需要的值搬到 .env 之后,用  $RERUN --force  重新运行:本地改动会先 git stash 收起来,不会丢。"
+  fi
+  git_ stash push -q -m "deploy.sh $TS"
+  info "本地改动已 git stash(找回:git stash list),另存在 $PATCH"
 fi
 
-echo "Press Ctrl+C to stop all services."
-echo ""
+# ── 2. 代码 ─────────────────────────────────────────────────────────
+# 出错退出时:旧 dist 被删了就放回去;代码已经切过去了就说清楚现在的状态
+DIST_KEEP=""
+restore_dist() {     # 只要旧 dist 没了就放回去;出错退出时也会调用
+  if [ -n "$DIST_KEEP" ] && [ ! -d "$FRONTEND/dist" ]; then
+    cp -a "$DIST_KEEP/dist" "$FRONTEND/dist"    # 谁拷出来的谁拷回去,cp -a 保留原属主
+  fi
+}
+SWITCHED=0
+on_exit() {
+  local code=$?
+  restore_dist
+  [ -n "$DIST_KEEP" ] && rm -rf "$DIST_KEEP"
+  if [ "$code" != 0 ] && [ "$SWITCHED" = 1 ]; then
+    printf '\n\033[1;31m✗ 部署没完成(上面是出错的那一步)。\033[0m\n' >&2
+    printf '    代码已切到 %s,服务还没重启,线上仍是 %s。\n' "${NEW:0:7}" "${PREV:0:7}" >&2
+    printf '    修好问题后重新运行:%s\n' "$RERUN" >&2
+    printf '    或者把代码切回去:  %s --ref %s\n' "$RERUN" "${PREV:0:7}" >&2
+  fi
+}
+trap on_exit EXIT
+step "更新代码"
+DEPLOYED_MARK="$ROOT/.git/ai-finance-deployed"     # 上一次成功部署的提交
+PREV="$(cat "$DEPLOYED_MARK" 2>/dev/null || git_ rev-parse HEAD)"
+TARGET="${REF:-$(cfg DEPLOY_BRANCH main)}"
+git_ fetch -q --prune origin
 
-# === Trap and Wait ===
-trap "echo '[exit] Shutting down...'; kill $BACKEND_PID $MCP_PID $MINIMAX_MCP_PID $FRONTEND_PID 2>/dev/null" INT TERM
-wait $BACKEND_PID $MCP_PID $MINIMAX_MCP_PID $FRONTEND_PID
+# 老版本把 frontend/dist 提交在仓库里;新版本不再提交它,切过去时 git 会把它删掉。
+# 先留一份,删掉后立刻放回去,网站不断档。
+if [ -n "$(git_ ls-files frontend/dist | head -1)" ] && [ -d "$FRONTEND/dist" ]; then
+  DIST_KEEP="$(mktemp -d)"
+  cp -a "$FRONTEND/dist" "$DIST_KEEP/dist"
+  git_ checkout -q -- frontend/dist
+  git_ clean -fdq -- frontend/dist
+fi
 
+if git_ show-ref -q --verify "refs/remotes/origin/$TARGET"; then
+  if git_ show-ref -q --verify "refs/heads/$TARGET"; then
+    git_ checkout -q "$TARGET"
+    git_ merge -q --ff-only "origin/$TARGET" \
+      || die "本地 $TARGET 分支和远端分叉了(服务器上有人提交过?),请手动处理后再部署"
+  else
+    git_ checkout -q -b "$TARGET" --track "origin/$TARGET"
+  fi
+else
+  git_ rev-parse -q --verify "$TARGET^{commit}" >/dev/null || die "找不到 $TARGET"
+  git_ checkout -q --detach "$TARGET"
+fi
+NEW="$(git_ rev-parse HEAD)"
+
+if [ -n "$DIST_KEEP" ]; then
+  restore_dist
+  rm -rf "$DIST_KEEP"
+  DIST_KEEP=""
+fi
+info "${PREV:0:7} → ${NEW:0:7}  ($(git_ log -1 --format=%s HEAD))"
+
+SWITCHED=1
+
+# ── 3. Python ───────────────────────────────────────────────────────
+step "Python 依赖"
+[ -d "$VENV" ] || as_owner "$BACKEND" python3 -m venv "$VENV"
+PIP_ARGS=(-q --disable-pip-version-check)
+PIP_INDEX="$(cfg PIP_INDEX_URL)"
+[ -n "$PIP_INDEX" ] && PIP_ARGS+=(-i "$PIP_INDEX")
+as_owner "$VENV" "$VENV/bin/pip" install "${PIP_ARGS[@]}" -r "$BACKEND/requirements.txt"
+info "已安装 requirements.txt"
+
+if [ ! -f "$BACKEND/.env" ]; then
+  as_owner "$BACKEND" "$PY" "$BACKEND/config.py" --init-env
+fi
+MISSING="$("$PY" "$BACKEND/config.py" --missing)"
+case " $MISSING " in *" SECRET_KEY "*) die "backend/.env 里没有 SECRET_KEY,服务起不来" ;; esac
+case " $MISSING " in *" DEEPSEEK_API_KEY "*)
+  warn "backend/.env 没填 DEEPSEEK_API_KEY:用户自己没配模型时 AI 功能不可用" ;; esac
+
+# ── 4. 备份 ─────────────────────────────────────────────────────────
+step "备份数据库"
+# 以数据库文件属主(也就是服务的运行用户)的身份备份,备份目录的属主跟着一致
+BACKUP="$(as_owner "$(nearest "$(cfg DB_FILE "$BACKEND/records.db")")" \
+  "$PY" "$BACKEND/tools/backup_db.py" "before-${NEW:0:7}" --path-only)"
+info "${BACKUP:-数据库还不存在(新部署),跳过}"
+
+# ── 5. 前端 ─────────────────────────────────────────────────────────
+step "构建前端"
+NPM_ARGS=(--no-audit --no-fund --loglevel=error --update-notifier=false)
+NPM_REG="$(cfg NPM_REGISTRY)"
+[ -n "$NPM_REG" ] && NPM_ARGS+=(--registry "$NPM_REG")
+LOCK_HASH="$(sha256sum "$FRONTEND/package-lock.json" | cut -c1-16)"
+if [ "$(cat "$FRONTEND/node_modules/.deploy-lock" 2>/dev/null)" != "$LOCK_HASH" ]; then
+  (cd "$FRONTEND" && as_owner "$FRONTEND" npm ci "${NPM_ARGS[@]}")
+  echo "$LOCK_HASH" | as_owner "$FRONTEND" tee "$FRONTEND/node_modules/.deploy-lock" >/dev/null
+  info "已安装 node_modules"
+fi
+rm -rf "$FRONTEND/dist.new"
+(cd "$FRONTEND" && as_owner "$FRONTEND" npx vite build --outDir dist.new --emptyOutDir --logLevel error)
+
+KEEP_DAYS="$(cfg DEPLOY_KEEP_ASSETS_DAYS 14)"
+KEPT=0
+if [ -d "$FRONTEND/dist/assets" ]; then
+  while IFS= read -r -d '' f; do
+    name="$(basename "$f")"
+    if [ ! -e "$FRONTEND/dist.new/assets/$name" ]; then
+      as_owner "$FRONTEND" cp -p "$f" "$FRONTEND/dist.new/assets/$name"
+      KEPT=$((KEPT + 1))
+    fi
+  done < <(find "$FRONTEND/dist/assets" -maxdepth 1 -type f -mtime "-$KEEP_DAYS" -print0)
+fi
+rm -rf "$FRONTEND/dist.old"
+[ -d "$FRONTEND/dist" ] && mv "$FRONTEND/dist" "$FRONTEND/dist.old"
+mv "$FRONTEND/dist.new" "$FRONTEND/dist"
+rm -rf "$FRONTEND/dist.old"
+info "已换上新前端(保留了 $KEPT 个 $KEEP_DAYS 天内的旧版本文件)"
+
+# ── 6. 重启 ─────────────────────────────────────────────────────────
+SWITCHED=0     # 之后的失败另有提示
+step "重启服务"
+sys_() { if [ "$(id -u)" = 0 ]; then systemctl "$@"; else sudo systemctl "$@"; fi; }
+RESTARTED=0
+if command -v systemctl >/dev/null; then
+  for svc in $(cfg DEPLOY_SERVICES "jzflask ai-finance-mcp ai-finance-minimax-mcp"); do
+    if systemctl cat "$svc" >/dev/null 2>&1; then
+      sys_ restart "$svc"
+      info "已重启 $svc"
+      RESTARTED=$((RESTARTED + 1))
+    else
+      info "没有 $svc 这个服务,跳过"
+    fi
+  done
+fi
+
+if [ "$RESTARTED" = 0 ]; then
+  warn "没有重启任何服务(这台机器上没找到 DEPLOY_SERVICES 里的服务),跳过健康检查"
+else
+  HEALTH_URL="$(cfg DEPLOY_HEALTH_URL http://127.0.0.1:5000/api/heartbeat)"
+  printf '    等待 %s ' "$HEALTH_URL"
+  OK=0
+  for _ in $(seq 1 30); do
+    BODY="$(curl -fsS -m 3 "$HEALTH_URL" 2>/dev/null || true)"
+    if grep -q '"status": *"ok"' <<<"$BODY"; then OK=1; break; fi
+    printf '.'; sleep 2
+  done
+  echo
+  if [ "$OK" != 1 ]; then
+    die "服务 60 秒内没有正常响应。
+  看日志:  sudo journalctl -u $(cfg DEPLOY_SERVICES jzflask | awk '{print $1}') -n 80 --no-pager
+  回到上一版:  sudo ./deploy.sh --ref ${PREV:0:7}
+  数据库备份:  $BACKUP"
+  fi
+  grep -q "\"${NEW:0:7}\"" <<<"$BODY" \
+    || warn "健康检查返回的版本号和 ${NEW:0:7} 对不上:$BODY"
+  info "健康检查通过"
+fi
+
+echo "$NEW" | as_owner "$ROOT/.git" tee "$DEPLOYED_MARK" >/dev/null
+step "完成:${PREV:0:7} → ${NEW:0:7}"
+[ "$PREV" != "$NEW" ] && info "回滚:sudo ./deploy.sh --ref ${PREV:0:7}"
+[ -n "$BACKUP" ] && info "部署前的数据库备份:$BACKUP"
+true

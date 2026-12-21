@@ -79,7 +79,8 @@ export async function askAnon(req, reply, onChange = () => {}) {
     }
   } catch (e) {
     const msg = e?.response?.data?.error || e?.message || '网络异常，请稍后重试'
-    reply.content += (reply.content ? '\n\n' : '') + `❌ ${msg}`
+    // 和服务端存进聊天记录的写法一致(services/assistant.py _with_error),刷新前后看到的一样
+    reply.content += (reply.content ? '\n\n' : '') + `⚠️ 出错了：${msg}`
     if (req.file) reply._retryFile = req.file
     return null
   } finally {

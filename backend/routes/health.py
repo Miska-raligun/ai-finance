@@ -39,7 +39,7 @@ def heartbeat():
 
     return jsonify({
         "status": "ok" if db_ok else "degraded",
-        "version": _read_version(),
+        "version": _VERSION,
         "uptime_sec": int(time.time() - _START_TIME),
         "db_ok": db_ok,
         "timestamp": datetime.utcnow().isoformat(timespec="seconds") + "Z",
@@ -47,19 +47,28 @@ def heartbeat():
 
 
 def _read_version() -> str:
-    """读取 .git/HEAD 解析当前 commit short SHA；非 git 仓库或读不到时返回 'unknown'。"""
+    """当前 commit 的短 SHA;非 git 仓库或读不到时返回 'unknown'。
+    在进程启动时读一次:报的是正在跑的版本,不是磁盘上刚拉下来、还没重启的版本。"""
     try:
-        repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-        head_path = os.path.join(repo_root, ".git", "HEAD")
-        if not os.path.isfile(head_path):
-            return "unknown"
-        with open(head_path, encoding="utf-8") as f:
+        git_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".git"))
+        with open(os.path.join(git_dir, "HEAD"), encoding="utf-8") as f:
             head = f.read().strip()
-        if head.startswith("ref:"):
-            ref_path = os.path.join(repo_root, ".git", head[5:].strip())
-            if os.path.isfile(ref_path):
-                with open(ref_path, encoding="utf-8") as f:
-                    return f.read().strip()[:7]
-        return head[:7]
+        if not head.startswith("ref:"):
+            return head[:7]
+        ref = head[4:].strip()
+        ref_path = os.path.join(git_dir, ref)
+        if os.path.isfile(ref_path):
+            with open(ref_path, encoding="utf-8") as f:
+                return f.read().strip()[:7]
+        # git gc 之后分支指针在 packed-refs 里
+        with open(os.path.join(git_dir, "packed-refs"), encoding="utf-8") as f:
+            for line in f:
+                sha, _, name = line.strip().partition(" ")
+                if name == ref:
+                    return sha[:7]
     except OSError:
-        return "unknown"
+        pass
+    return "unknown"
+
+
+_VERSION = _read_version()
