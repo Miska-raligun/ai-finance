@@ -32,10 +32,13 @@ def test_add_record_blocks_income_category(app):
 
 
 def test_budget_warning_at_80_percent(app):
-    from handlers import add_record, set_budget
+    from handlers import add_record
+    from handlers.ledger_tools import set_budget
+    from tool_registry import acting_as
 
     with app.app_context():
-        set_budget(1, {PARAM_CATEGORY: "餐饮", PARAM_AMOUNT: 100})
+        with acting_as(1):
+            set_budget("餐饮", 100)
         from datetime import datetime
         today = datetime.now().strftime("%Y-%m-%d")
         msg = add_record(1, {PARAM_CATEGORY: "餐饮", PARAM_AMOUNT: 85, PARAM_DATE: today})
@@ -43,10 +46,13 @@ def test_budget_warning_at_80_percent(app):
 
 
 def test_budget_overage_warning(app):
-    from handlers import add_record, set_budget
+    from handlers import add_record
+    from handlers.ledger_tools import set_budget
+    from tool_registry import acting_as
 
     with app.app_context():
-        set_budget(1, {PARAM_CATEGORY: "购物", PARAM_AMOUNT: 50})
+        with acting_as(1):
+            set_budget("购物", 50)
         from datetime import datetime
         today = datetime.now().strftime("%Y-%m-%d")
         msg = add_record(1, {PARAM_CATEGORY: "购物", PARAM_AMOUNT: 80, PARAM_DATE: today})

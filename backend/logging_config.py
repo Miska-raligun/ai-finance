@@ -7,13 +7,13 @@ from __future__ import annotations
 
 import logging
 import logging.config
-import os
 from pathlib import Path
+import config
 
-LOG_DIR = Path(os.getenv("LOG_DIR", Path(__file__).resolve().parent / "logs"))
+LOG_DIR = Path(config.LOG_DIR)
 LOG_DIR.mkdir(parents=True, exist_ok=True)
 
-LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
+LOG_LEVEL = config.LOG_LEVEL
 
 
 def _file_handler(filename: str) -> dict:

@@ -7,7 +7,9 @@ from flask import g, jsonify, request
 from auth import login_required
 from db import get_db
 
-from ._common import investment_bp, now_iso, load_llm_cfg
+from services.llm_config import current_llm
+
+from ._common import investment_bp, now_iso
 
 
 @investment_bp.route("/api/investment/risk-quiz", methods=["GET"])
@@ -36,7 +38,7 @@ def submit_risk_quiz():
     if not isinstance(answers, dict) or not answers:
         return jsonify({"error": "缺少答题内容"}), 400
 
-    llm_cfg = load_llm_cfg(data)
+    llm_cfg = current_llm(data)
     result = call_llm_risk_questionnaire(answers, llm=llm_cfg)
 
     db = get_db()

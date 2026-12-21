@@ -24,6 +24,7 @@ from prompts.travel import (
 )
 
 from services.trip_detail import merge_spots_into_stops, same_place
+import config
 
 logger = logging.getLogger(__name__)
 
@@ -342,9 +343,8 @@ def gen_outline(*, notice: str | None = None, idea: str | None = None,
         user = build_outline_from_idea(idea, start, end, days, today)
     else:
         raise AIError("没有输入内容")
-    from constants import LLM_TIMEOUT_LONG
     raw = _json_call(OUTLINE_SYSTEM, user, endpoint="travel.outline",
-                     timeout=LLM_TIMEOUT_LONG, temperature=0.2, llm=llm)
+                     timeout=config.LLM_TIMEOUT_LONG, temperature=0.2, llm=llm)
     # 行程单里的日期是白纸黑字写着的(可能是已经走完的行程),不能动;
     # 用户自己给了日期同理。只有"模型自己拟日期"这一种情况才顺延。
     return clean_outline(raw, shift_to_future=not notice and not (start or end))
@@ -352,9 +352,8 @@ def gen_outline(*, notice: str | None = None, idea: str | None = None,
 
 def gen_day_detail(trip: dict, day: dict, raw_slice: str | None = None,
                    llm: dict | None = None) -> dict:
-    from constants import LLM_TIMEOUT_LONG
     raw = _json_call(DAY_SYSTEM, build_day_prompt(trip, day, raw_slice),
-                     endpoint="travel.day", timeout=LLM_TIMEOUT_LONG,
+                     endpoint="travel.day", timeout=config.LLM_TIMEOUT_LONG,
                      temperature=0.4, llm=llm)
     return clean_day_detail(raw)
 
@@ -366,9 +365,8 @@ def extract_facts(notice: str, llm: dict | None = None) -> list[dict]:
     比没有糟得多。原文里没有就返回空列表,由用户自己填或者单独点 AI 起草
     (那条路走的是常识性信息:时差、货币、插头)。
     """
-    from constants import LLM_TIMEOUT_LONG
     raw = _json_call(FACTS_EXTRACT_SYSTEM, build_facts_extract_prompt(notice),
-                     endpoint="travel.facts_extract", timeout=LLM_TIMEOUT_LONG,
+                     endpoint="travel.facts_extract", timeout=config.LLM_TIMEOUT_LONG,
                      temperature=0.1, llm=llm)
     if not isinstance(raw, dict):
         return []
@@ -465,12 +463,11 @@ def gen_journal_expenses(trip: dict, day: dict, text: str,
     **只提取,不落库**——从一段游记里抽出来的金额,币种、是不是人均、
     是不是真付过,全都可能判错。返回的是候选,由用户逐条确认。
     """
-    from constants import LLM_TIMEOUT_LONG
     if not (text or "").strip():
         return []
     raw = _json_call(JOURNAL_EXPENSES_SYSTEM,
                      build_journal_expenses_prompt(trip, day, text),
-                     endpoint="travel.journal_expenses", timeout=LLM_TIMEOUT_LONG,
+                     endpoint="travel.journal_expenses", timeout=config.LLM_TIMEOUT_LONG,
                      temperature=0.2, llm=llm)
     if not isinstance(raw, dict):
         return []
@@ -515,13 +512,12 @@ def gen_spot_geos(trip: dict, day: dict, names: list[str],
 
     @returns [{t(我们的名字), lat, lng, place, sure}],拿不准的 lat/lng 是 None。
     """
-    from constants import LLM_TIMEOUT_LONG
     if not names:
         return []
 
     def one(group: list[str]) -> list[dict]:
         raw = _json_call(SPOT_GEOS_SYSTEM, build_spot_geos_prompt(trip, day, group),
-                         endpoint="travel.spot_geos", timeout=LLM_TIMEOUT_LONG,
+                         endpoint="travel.spot_geos", timeout=config.LLM_TIMEOUT_LONG,
                          temperature=0, llm=llm)
         got = []
         if not isinstance(raw, dict):
@@ -557,13 +553,12 @@ def gen_spot_descs(trip: dict, day: dict, names: list[str],
     @returns {地点名: 介绍},键是**我们给出去的那个名字**。
     模型没认出来的点不会出现在结果里。
     """
-    from constants import LLM_TIMEOUT_LONG
     if not names:
         return {}
 
     def one(group: list[str]) -> list[tuple[str, str]]:
         raw = _json_call(SPOT_DESCS_SYSTEM, build_spot_descs_prompt(trip, day, group),
-                         endpoint="travel.spot_descs", timeout=LLM_TIMEOUT_LONG,
+                         endpoint="travel.spot_descs", timeout=config.LLM_TIMEOUT_LONG,
                          temperature=0.5, llm=llm)
         if not isinstance(raw, dict):
             return []
@@ -577,9 +572,8 @@ def gen_spot_descs(trip: dict, day: dict, names: list[str],
 def gen_block(kind: str, ctx: dict, llm: dict | None = None) -> dict:
     if kind not in BLOCK_KINDS:
         raise AIError(f"不支持的生成类型:{kind}")
-    # 和其它生成一样用 LLM_TIMEOUT_LONG。原来写死 60 秒:打包清单和速查要吐
+    # 和其它生成一样用 config.LLM_TIMEOUT_LONG。原来写死 60 秒:打包清单和速查要吐
     # 十几二十条 JSON,共享端点高峰期根本跑不完,表现就是点了没反应。
-    from constants import LLM_TIMEOUT_LONG
     # 批量定位有自己的一套提示词和配对逻辑,不走通用的那条路
     if kind == "journal_expenses":
         return {"items": gen_journal_expenses(ctx.get("trip") or {}, ctx.get("day") or {},
@@ -592,7 +586,7 @@ def gen_block(kind: str, ctx: dict, llm: dict | None = None) -> dict:
     # 定位要的是"记得准",不是"写得好",温度拉到 0
     temp = 0 if kind == "spot_geo" else 0.6
     raw = _json_call(system, user, endpoint=f"travel.block.{kind}",
-                     timeout=LLM_TIMEOUT_LONG, temperature=temp, llm=llm)
+                     timeout=config.LLM_TIMEOUT_LONG, temperature=temp, llm=llm)
     return clean_block(kind, raw)
 
 

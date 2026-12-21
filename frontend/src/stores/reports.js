@@ -1,14 +1,15 @@
 import { defineStore } from 'pinia'
 import api from '@/api'
 import bus from '@/event-bus'
+import { pollJob } from '@/utils/aiJobs'
 
 /**
  * 月度报告 Pinia store。
  *
- * 报告生成是异步任务（LLM 经常 90~180s）：
- *   1. POST /api/reports/generate 立即返回 status: pending
- *   2. 轮询 GET /api/reports/<period>/status
- *   3. status=done 后拉详情；status=failed 抛错
+ * 报告生成是后台作业（LLM 经常 1~3 分钟）：
+ *   1. POST /api/reports/generate 立即返回 job_id（该月没数据时直接返回 done + content）
+ *   2. 用通用的 pollJob 轮询 /api/ai-jobs/<id>
+ *   3. done 后拉详情；failed 抛出作业里的原因
  */
 export const useReportsStore = defineStore('reports', {
   state: () => ({
@@ -69,26 +70,6 @@ export const useReportsStore = defineStore('reports', {
       }
     },
 
-    async _pollStatus(period, { intervalMs = 3000, timeoutMs = 5 * 60 * 1000 } = {}) {
-      const start = Date.now()
-      while (Date.now() - start < timeoutMs) {
-        await new Promise(r => setTimeout(r, intervalMs))
-        try {
-          const res = await api.get(`/api/reports/${period}/status`, { silent: true })
-          this.genStatus = res.data?.status || ''
-          if (this.genStatus === 'done') return 'done'
-          if (this.genStatus === 'failed') {
-            this.genError = res.data?.error_message || '生成失败'
-            return 'failed'
-          }
-        } catch {
-          // 状态拉失败不打断轮询，下一轮再试
-        }
-      }
-      this.genError = '生成超时（>5 分钟），请稍后回到本页查看结果'
-      return 'timeout'
-    },
-
     async generate(month, llm = null) {
       this.generating = true
       this.genStatus = ''
@@ -107,19 +88,15 @@ export const useReportsStore = defineStore('reports', {
           return data
         }
 
-        this.genStatus = data.status || 'pending'
-        const final = await this._pollStatus(period)
-        if (final === 'done') {
-          await this.fetchOne(period)
-          await this.fetchList()
-          return this.current
+        this.genStatus = 'pending'
+        const job = await pollJob(data.job_id, { onTick: (j) => { this.genStatus = j.status } })
+        if (job.status !== 'done') {
+          this.genError = job.error || '生成失败'
+          throw new Error(this.genError)
         }
-        if (final === 'failed') {
-          throw new Error(this.genError || '生成失败')
-        }
-        // timeout：仍刷一次 list，让历史记录里能看到 pending/running 行
+        await this.fetchOne(period)
         await this.fetchList()
-        throw new Error(this.genError)
+        return this.current
       } finally {
         this.generating = false
       }

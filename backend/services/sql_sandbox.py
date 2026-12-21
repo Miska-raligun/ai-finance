@@ -76,7 +76,7 @@ def run_readonly_query(
     """
     if db_file is None:
         import db as _db
-        db_file = _db.DB_FILE
+        db_file = _db.db_path()
 
     stmt = (sql or "").strip().rstrip(";").strip()
     if not stmt:

@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
@@ -24,13 +23,14 @@ from typing import Callable
 from flask import current_app, g
 
 from db import get_db
+import config
 
 logger = logging.getLogger(__name__)
 
 # 合并前两个池各管各的(3 + 2),加起来能同时打 5 个 LLM,谁也不知道谁。
 # 一个池才说得清并发上限。
 _EXECUTOR = ThreadPoolExecutor(
-    max_workers=int(os.getenv("AI_JOB_WORKERS", "4")),
+    max_workers=config.AI_JOB_WORKERS,
     thread_name_prefix="ai-job",
 )
 
@@ -101,6 +101,12 @@ class JobCtx:
     def _live_slot(self) -> dict:
         return _live.setdefault(self.job_id, {"text": "", "status": "", "meta": {}})
 
+    @property
+    def text(self) -> str:
+        """到目前为止写出的正文。"""
+        with _lock:
+            return (_live.get(self.job_id) or {}).get("text", "")
+
     def say(self, text: str) -> None:
         """追加一段正文。前端轮询时按偏移量取新增的部分。"""
         if text:
@@ -116,28 +122,6 @@ class JobCtx:
         """正文以外、需要尽早给前端的东西(比如待确认卡片)。"""
         with _lock:
             self._live_slot()["meta"].update(meta)
-
-    def relay(self, pieces, *, thinking_status: str = "正在分析…") -> str:
-        """把 stream_llm 一类的产出写进作业:文本追加,THINKING 标记变成
-        进度提示。用户取消了就停。返回完整正文。"""
-        import time
-        from services.llm import THINKING
-
-        parts: list[str] = []
-        checked = time.monotonic()
-        for piece in pieces:
-            # 是否被取消要查库,别每个字都查
-            if time.monotonic() - checked > 0.5:
-                checked = time.monotonic()
-                if self.cancelled:
-                    break
-            if piece is THINKING:
-                if not parts:
-                    self.set_status(thinking_status)
-            elif piece:
-                parts.append(piece)
-                self.say(piece)
-        return "".join(parts)
 
     @property
     def cancelled(self) -> bool:
@@ -311,8 +295,7 @@ def _claim(job_id: int) -> bool:
 def _run(app, job_id: int, user_id: int, kind: str,
          payload: dict, llm: dict | None, trip_id: int | None) -> None:
     with app.app_context():
-        # 配额统计和一部分 handler 直接读 g.user_id,补上,别让它们在
-        # worker 里炸掉(routes/chat.py 的图片任务也是这么做的)
+        # 配额统计和一部分 handler 直接读 g.user_id,补上,别让它们在 worker 里炸掉
         g.user_id = user_id
         ctx = JobCtx(job_id, user_id, kind, payload, llm, trip_id)
         try:

@@ -11,3 +11,4 @@
 # Runtime artifacts — sensitive (initial admin password / user uploads), never commit
 /backend/logs/
 /backend/uploads/
+/backend/records.db-*

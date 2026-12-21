@@ -15,7 +15,7 @@ import api from '@/api'
 const POLL_MS = 1200
 
 /** 轮询一个作业到终态,返回后端那条作业记录。 */
-async function pollJob(jobId, { signal, interval = POLL_MS, onTick } = {}) {
+export async function pollJob(jobId, { signal, interval = POLL_MS, onTick } = {}) {
   for (;;) {
     if (signal?.aborted) {
       const err = new Error('canceled')

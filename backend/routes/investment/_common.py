@@ -37,15 +37,6 @@ def list_asset_types_db() -> list[dict]:
     return [dict(r) for r in rows]
 
 
-def load_llm_cfg(data: dict) -> dict:
-    """合并:请求体 > 用户存储的 llm_config > LLM 默认值。
-
-    向后兼容的薄封装——具体合并逻辑已经统一到 services.llm_config.current_llm。
-    """
-    from services.llm_config import current_llm
-    return current_llm(data)
-
-
 def fetch_assets() -> list[dict]:
     rows = get_db().execute(
         "SELECT id, name, type, symbol, holdings, cost_basis, current_value, "

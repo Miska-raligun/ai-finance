@@ -8,16 +8,14 @@ import os
 import sys
 import logging
 
-from dotenv import load_dotenv
-
-load_dotenv()
+import config
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-api_key = os.getenv("MINIMAX_API_KEY", "")
-api_host = os.getenv("MINIMAX_API_HOST", "https://api.minimaxi.com")
-port = int(os.getenv("MINIMAX_MCP_PORT", "5002"))
+api_key = config.MINIMAX_API_KEY
+api_host = config.MINIMAX_API_HOST
+port = config.MINIMAX_MCP_PORT
 
 if not api_key:
     logger.error("MINIMAX_API_KEY 未设置，请在 .env 中配置")

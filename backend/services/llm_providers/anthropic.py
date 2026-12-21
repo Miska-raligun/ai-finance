@@ -31,17 +31,48 @@ _DEFAULT_MAX_TOKENS = 4096
 
 
 def _split_system(messages: list[dict]) -> tuple[str, list[dict]]:
-    """把所有 role=system 的 content 合并成单一 system 字符串，剩余消息保留顺序。"""
+    """OpenAI 格式的整段对话 → (system 文本, Anthropic messages)。
+
+      * system 消息合并成一段
+      * 助手的 tool_calls → tool_use 块
+      * role=tool 的工具结果 → user 消息里的 tool_result 块
+      * Anthropic 要求 user / assistant 交替出现,同一轮的多个工具结果必须在
+        同一条 user 消息里——相邻的同角色消息合并成一条
+    """
     sys_parts: list[str] = []
     rest: list[dict] = []
+
+    def push(role: str, blocks: list[dict]):
+        if rest and rest[-1]["role"] == role:
+            rest[-1]["content"].extend(blocks)
+        else:
+            rest.append({"role": role, "content": blocks})
+
     for m in messages:
-        if m.get("role") == "system":
-            content = m.get("content")
+        role = m.get("role")
+        content = m.get("content")
+        if role == "system":
             if isinstance(content, str) and content:
                 sys_parts.append(content)
-            continue
-        # Anthropic 仅识别 "user" / "assistant"；同 role 连续也能接受
-        rest.append({"role": m["role"], "content": m.get("content") or ""})
+        elif role == "tool":
+            push("user", [{"type": "tool_result", "tool_use_id": m.get("tool_call_id", ""),
+                           "content": content or ""}])
+        elif role == "assistant":
+            blocks: list[dict] = []
+            if content:
+                blocks.append({"type": "text", "text": content})
+            for tc in m.get("tool_calls") or []:
+                fn = tc.get("function") or {}
+                try:
+                    args = json.loads(fn.get("arguments") or "{}")
+                except ValueError:
+                    args = {}
+                blocks.append({"type": "tool_use", "id": tc.get("id", ""),
+                               "name": fn.get("name", ""), "input": args})
+            if blocks:
+                push("assistant", blocks)
+        else:
+            push("user", [{"type": "text", "text": content or ""}])
     return "\n\n".join(sys_parts), rest
 
 

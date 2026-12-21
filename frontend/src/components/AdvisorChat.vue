@@ -31,6 +31,9 @@
           <div v-if="m.content || m._streaming" class="bubble-content">
             <ChatText :content="m.content" :streaming="!!m._streaming" :status="m._status" />
           </div>
+          <el-button v-if="m._retryFile" size="small" plain :disabled="loading" @click="retry(m)">
+            🔄 重试识别
+          </el-button>
         </div>
         <template v-if="m.pending_assets && m.pending_assets.length">
           <PendingAssetCard
@@ -81,14 +84,19 @@
 </template>
 
 <script setup>
-import { ref, reactive, nextTick } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ref, reactive, nextTick, onMounted } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import api from '@/api'
 import { useUserStore } from '@/stores/user'
 import PendingAssetCard from '@/components/PendingAssetCard.vue'
 import PendingGoalCard from '@/components/PendingGoalCard.vue'
 import ChatText from '@/components/ChatText.vue'
-import { runChatJob } from '@/utils/chatJob'
-import { decoratePending, usePendingCards } from '@/composables/usePendingCards'
+import { askAnon } from '@/utils/chatJob'
+import { usePendingCards } from '@/composables/usePendingCards'
+
+// 投资顾问就是 Anon 的「invest」对话:和记账聊天同一个助手、同一套接口,
+// 聊天记录存在服务端,刷新后还在
+const CHANNEL = 'invest'
 
 const userStore = useUserStore()
 const { confirmAsset, confirmGoal } = usePendingCards()
@@ -105,88 +113,61 @@ function scrollToBottom() {
   })
 }
 
-/** 发一条问题,回复边生成边写进一个新气泡。general 对话和一键诊断都走这里,
- *  后端同一个接口,用 mode 区分;出错的原因直接显示在气泡里。 */
-async function ask(userText, body) {
+onMounted(async () => {
+  try {
+    const res = await api.get('/api/chat/history', { params: { channel: CHANNEL } })
+    messages.value = res.data || []
+    scrollToBottom()
+  } catch { /* 拿不到历史不影响提问 */ }
+})
+
+async function ask(req, userBubble) {
   if (loading.value) return
-  messages.value.push({ role: 'user', content: userText })
+  messages.value.push(userBubble)
   loading.value = true
-  const reply = reactive({ role: 'assistant', content: '', _streaming: true, _status: '' })
+  const reply = reactive({ role: 'assistant', content: '' })
   messages.value.push(reply)
   scrollToBottom()
-  try {
-    const result = await runChatJob('/api/investment/advisor/chat/async',
-      { ...body, llm: userStore.llmPayload }, {
-        onStatus: (s) => { reply._status = s },
-        onDelta: (d) => { reply.content += d; scrollToBottom() },
-      })
-    reply.content = result.reply || reply.content || '（空回复）'   // 以最终结果为准
-  } catch (e) {
-    reply.content += (reply.content ? '\n\n' : '') + `⚠️ ${e.message || '暂时无法获取回复，请稍后再试。'}`
-  } finally {
-    reply._streaming = false
-    loading.value = false
-    scrollToBottom()
-  }
+  await askAnon({ channel: CHANNEL, llm: userStore.llmPayload, ...req }, reply, scrollToBottom)
+  loading.value = false
 }
 
 function send() {
   const text = draft.value.trim()
   if (!text || loading.value) return
   draft.value = ''
-  // 历史里带上这一条;正在生成的那条空气泡还没进来
-  const history = [...messages.value, { role: 'user', content: text }]
-    .map(m => ({ role: m.role, content: m.content }))
-  ask(text, { history })
+  ask({ message: text }, { role: 'user', content: text })
 }
 
 function analyzePortfolio() {
-  ask('帮我分析当前投资组合', { mode: 'portfolio' })
+  const text = '帮我诊断一下当前的投资组合'
+  ask({ message: text }, { role: 'user', content: text })
 }
 
-function clear() {
+async function clear() {
+  try {
+    await ElMessageBox.confirm('清空投资顾问的聊天记录？', '提示', { type: 'warning' })
+  } catch { return }
+  await api.delete('/api/chat/history', { params: { channel: CHANNEL } })
   messages.value = []
+}
+
+async function retry(m) {
+  if (loading.value) return
+  loading.value = true
+  await askAnon({ channel: CHANNEL, file: m._retryFile }, m, scrollToBottom)
+  loading.value = false
 }
 
 function handleImageSelect(e) {
   const file = e.target.files[0]
+  e.target.value = ''
   if (!file) return
   if (file.size > 10 * 1024 * 1024) {
     ElMessage.error('图片大小不能超过 10MB')
-    e.target.value = ''
     return
   }
-  uploadImage(file)
-  e.target.value = ''
-}
-
-async function uploadImage(file) {
-  const previewUrl = URL.createObjectURL(file)
-  messages.value.push({ role: 'user', content: '（上传了一张图片）', image: previewUrl })
-  loading.value = true
-  scrollToBottom()
-  try {
-    const fd = new FormData()
-    fd.append('image', file)
-    const res = await fetch('/api/investment/parse-image', {
-      method: 'POST',
-      credentials: 'include',
-      body: fd,
-    })
-    const data = await res.json()
-    if (!res.ok) {
-      messages.value.push({ role: 'assistant', content: data.error || '识别失败' })
-      return
-    }
-    const msg = { role: 'assistant', content: data.reply || '已识别' }
-    decoratePending(data, msg)
-    messages.value.push(msg)
-  } catch {
-    messages.value.push({ role: 'assistant', content: '❌ 网络异常，请稍后重试。' })
-  } finally {
-    loading.value = false
-    scrollToBottom()
-  }
+  ask({ file }, { role: 'user', content: '', image: URL.createObjectURL(file) })
 }
 </script>
 

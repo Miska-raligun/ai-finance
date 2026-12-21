@@ -5,12 +5,18 @@ import { useInvestmentStore } from '@/stores/investment'
 
 const KINDS = ['pending_records', 'pending_assets', 'pending_goals']
 
-/** 把后端给的待确认列表挂到消息上,每张卡带上编辑态 */
-export function decoratePending(data, msg) {
+/** 把后端给的待确认列表挂到消息上,每张卡带上编辑态。
+ *  keepState:回复还在生成时卡片会陆续到达,每次拿到的是全量列表——只追加新的,
+ *  已经在改、已经确认的卡片保持原样。 */
+export function decoratePending(data, msg, { keepState = false } = {}) {
   for (const k of KINDS) {
-    if (data?.[k]?.length) {
-      msg[k] = data[k].map(rec => ({ ...rec, _state: 'pending', _edit: { ...rec } }))
-    }
+    const list = data?.[k]
+    if (!list?.length) continue
+    const existing = keepState ? (msg[k] || []) : []
+    if (list.length <= existing.length) continue
+    const fresh = list.slice(existing.length)
+      .map(rec => ({ ...rec, _state: 'pending', _edit: { ...rec } }))
+    msg[k] = [...existing, ...fresh]
   }
 }
 

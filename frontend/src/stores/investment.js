@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import api from '@/api'
+import { runAiJob } from '@/utils/aiJobs'
 
 /**
  * 投资模块前端状态：资产 / 目标 / 组合 / 风险等级。
@@ -132,17 +133,14 @@ export const useInvestmentStore = defineStore('investment', {
       return res.data
     },
 
+    /** 再平衡建议是后台作业(命中缓存时几毫秒就完成) */
     async fetchRebalance({ force = false, llm = null } = {}) {
-      const res = await api.post('/api/investment/rebalance', { force, llm })
-      return res.data
+      return runAiJob('/api/investment/rebalance', { force, llm })
     },
 
-    async askAdvisor({ mode = 'general', history = [], goal_id = null, monthly_net_cashflow = 0, llm = null } = {}) {
-      const payload = { mode, history, llm }
-      if (goal_id != null) payload.goal_id = goal_id
-      if (monthly_net_cashflow) payload.monthly_net_cashflow = monthly_net_cashflow
-      const res = await api.post('/api/investment/advisor/chat', payload)
-      return res.data
+    /** 理财目标的 AI 建议(后台作业),结果 {reply, plan} */
+    async goalAdvice(goalId, { monthly_net_cashflow = 0, llm = null } = {}) {
+      return runAiJob(`/api/investment/goals/${goalId}/advice`, { monthly_net_cashflow, llm })
     },
   },
 })

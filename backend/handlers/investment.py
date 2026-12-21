@@ -82,26 +82,6 @@ def invest_add_asset(user_id: int, params: dict[str, Any]) -> str:
     return f"✅ 已登记资产「{name}」（{atype}），{tail}"
 
 
-def invest_update_value(user_id: int, params: dict[str, Any]) -> str:
-    name = (params.get("名称") or "").strip()
-    if not name:
-        return "⚠️ 请提供资产名称"
-    try:
-        current_value = float(params.get("现值", 0) or 0)
-    except (TypeError, ValueError):
-        return "⚠️ 现值必须是数字"
-    db = get_db()
-    res = db.execute(
-        "UPDATE assets SET current_value = ?, updated_at = ? WHERE user_id = ? AND name = ?",
-        (current_value, datetime.now().isoformat(timespec="seconds"), user_id, name),
-    )
-    db.commit()
-    invalidate_user(user_id)
-    if res.rowcount == 0:
-        return f"⚠️ 未找到名为「{name}」的资产"
-    return f"✅ 已更新「{name}」现值为 ¥{current_value:.2f}"
-
-
 def invest_add_goal(user_id: int, params: dict[str, Any]) -> str:
     name = (params.get("名称") or "").strip()
     if not name:
@@ -128,64 +108,3 @@ def invest_add_goal(user_id: int, params: dict[str, Any]) -> str:
     db.commit()
     deadline_str = f"，截止 {params.get('截止日期')}" if params.get("截止日期") else ""
     return f"✅ 已创建理财目标「{name}」目标金额 ¥{target:.2f}{deadline_str}"
-
-
-def invest_portfolio_summary(user_id: int, params: dict[str, Any] | None = None) -> str:
-    from services.portfolio import compute_allocation, compute_return
-    db = get_db()
-    rows = db.execute(
-        "SELECT name, type, current_value, cost_basis FROM assets WHERE user_id = ?",
-        (user_id,),
-    ).fetchall()
-    if not rows:
-        return "📊 暂无资产记录，先录入几项资产再回来分析吧。"
-    assets = [dict(r) for r in rows]
-    allo = compute_allocation(assets)
-    ret = compute_return(assets)
-    lines = [f"📊 投资组合总览：总市值 ¥{allo['total_value']:.2f}，累计回报 {ret['return_pct']:.2f}%"]
-    lines.append("类型分布：")
-    for row in allo["by_type"]:
-        lines.append(f"  {row['type']}：¥{row['value']:.2f}（{row['pct']:.1f}%）")
-    return "\n".join(lines)
-
-
-def invest_analyze_portfolio(
-    user_id: int,
-    params: dict[str, Any] | None = None,
-    llm: dict | None = None,
-) -> str:
-    """生成自然语言的投资组合诊断（调用 LLM）。"""
-    from services.portfolio import (
-        compute_allocation, compute_drift, compute_return, build_holding_details,
-    )
-    from services.llm import call_llm_portfolio_advice
-    db = get_db()
-    rows = db.execute(
-        "SELECT name, type, symbol, holdings, current_value, cost_basis FROM assets WHERE user_id = ?",
-        (user_id,),
-    ).fetchall()
-    if not rows:
-        return "📊 暂无资产记录，先录入几项资产再回来分析吧。"
-    assets = [dict(r) for r in rows]
-    allocation = compute_allocation(assets)
-    returns = compute_return(assets)
-    holdings = build_holding_details(assets)
-    risk_row = db.execute(
-        "SELECT level FROM risk_profiles WHERE user_id = ?", (user_id,),
-    ).fetchone()
-    risk_level = risk_row["level"] if risk_row else None
-    drift = compute_drift(allocation, risk_level=risk_level)
-    return call_llm_portfolio_advice(allocation, drift, returns, risk_level, llm=llm, holdings=holdings)
-
-
-def invest_refresh_prices(user_id: int, params: dict[str, Any] | None = None) -> str:
-    """强制刷新该用户股票/基金行情并更新 current_value。"""
-    from services.quotes import refresh_user_assets
-    stats = refresh_user_assets(get_db(), user_id, force=True)
-    invalidate_user(user_id)
-    if stats["updated"] == 0:
-        return "ℹ️ 未更新任何资产（无股票/基金或缺少代码/持仓）"
-    msg = f"🔄 已刷新 {stats['updated']} 项股票/基金行情"
-    if stats["stale"]:
-        msg += f"（其中 {stats['stale']} 项使用旧缓存）"
-    return msg

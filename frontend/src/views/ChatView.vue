@@ -26,7 +26,7 @@
         <img v-if="msg.sender === 'assistant'" src="/favicon.ico" class="avatar ai-avatar" alt="Anon" />
         <div class="msg-body">
           <img v-if="msg.image" :src="msg.image" class="chat-image" alt="uploaded" />
-          <div v-if="msg.content || msg._streaming" :class="['bubble', msg._recognizing ? 'bubble-recognizing' : '']">
+          <div v-if="msg.content || msg._streaming" class="bubble">
             <ChatText :content="msg.content" :streaming="!!msg._streaming" :status="msg._status" />
             <el-button
               v-if="msg._retryFile"
@@ -200,8 +200,8 @@ import VoiceInput from '@/components/VoiceInput.vue'
 import PendingAssetCard from '@/components/PendingAssetCard.vue'
 import PendingGoalCard from '@/components/PendingGoalCard.vue'
 import ChatText from '@/components/ChatText.vue'
-import { runChatJob } from '@/utils/chatJob'
-import { decoratePending, usePendingCards } from '@/composables/usePendingCards'
+import { askAnon } from '@/utils/chatJob'
+import { usePendingCards } from '@/composables/usePendingCards'
 import iconBunny from '@/assets/decor/avatars/bunny.svg'
 import iconShiba from '@/assets/decor/avatars/shiba.svg'
 import iconOwl from '@/assets/decor/avatars/owl.svg'
@@ -249,98 +249,37 @@ async function sendMessage() {
   if (!msg || loading.value) return   // 上一条还在生成:回车也不能插队
   chatStore.pushMessage({ sender: 'user', content: msg })
   userInput.value = ''
-  loading.value = true
-  await scrollToBottom()
+  await ask({ message: msg })
+}
 
-  // 先放一个空气泡,回复边生成边往里写;正文出来之前显示进度("正在查账…")
-  const reply = reactive({ sender: 'assistant', content: '', _streaming: true, _status: '' })
+/** 回复写进一个新气泡,边生成边追加;图片和文字走同一条路 */
+async function ask(req) {
+  loading.value = true
+  const reply = reactive({ sender: 'assistant', content: '' })
   chatStore.pushMessage(reply)
   await scrollToBottom()
-  try {
-    const result = await runChatJob('/api/chat/async', { message: msg, llm: userStore.llmPayload }, {
-      onStatus: (s) => { reply._status = s },
-      onDelta: (d) => { reply.content += d; scrollToBottom() },
-      onMeta: (m) => { decoratePending(m, reply); scrollToBottom() },
-    })
-    reply.content = result.reply || reply.content || '⚠️ 暂时无法回复'   // 以最终结果为准
-    if (!reply.pending_records && !reply.pending_assets && !reply.pending_goals) decoratePending(result, reply)
-  } catch (e) {
-    reply.content += (reply.content ? '\n\n' : '') + `❌ ${e.message || '网络异常，请稍后重试'}`
-  } finally {
-    reply._streaming = false
-    loading.value = false
-    await scrollToBottom()
-  }
+  await askAnon({ channel: 'ledger', llm: userStore.llmPayload, ...req }, reply, scrollToBottom)
+  loading.value = false
 }
 
 function handleImageSelect(e) {
   const file = e.target.files[0]
+  e.target.value = ''
   if (!file) return
   if (file.size > 10 * 1024 * 1024) {
     ElMessage.error('图片大小不能超过 10MB')
-    e.target.value = ''
     return
   }
-  sendImage(file)
-  e.target.value = ''
-}
-
-// 图片识别改异步任务:上传立即返回 task_id + "识别中"气泡,轮询取结果。
-// 识别期间输入框不锁,可以继续打字记账。
-async function sendImage(file) {
-  const previewUrl = URL.createObjectURL(file)
-  chatStore.pushMessage({ sender: 'user', content: '', image: previewUrl })
-  const placeholder = reactive({ sender: 'assistant', content: '', _recognizing: false })
-  chatStore.pushMessage(placeholder)
-  await scrollToBottom()
-  await recognizeInto(placeholder, file)
+  chatStore.pushMessage({ sender: 'user', content: '', image: URL.createObjectURL(file) })
+  ask({ file })
 }
 
 async function retryImage(msg) {
   const file = msg._retryFile
-  msg._retryFile = null
-  await recognizeInto(msg, file)
-}
-
-async function recognizeInto(msg, file) {
-  msg._recognizing = true
-  msg.content = '🔍 正在识别图片…通常需要十几秒,你可以先继续聊天'
-  msg.pending_records = msg.pending_assets = msg.pending_goals = undefined
-  try {
-    const formData = new FormData()
-    formData.append('image', file)
-    const res = await fetch('/api/chat/image', {
-      method: 'POST',
-      credentials: 'include',
-      body: formData
-    })
-    const data = await res.json()
-    if (!res.ok || !data.task_id) throw new Error(data.message || `上传失败 (${res.status})`)
-
-    const result = await pollImageTask(data.task_id)
-    msg.content = result.reply || '⚠️ 无法解析'
-    decoratePending(result, msg)
-  } catch (e) {
-    msg.content = `❌ ${e.message || '图片识别失败，请重试或手动输入。'}`
-    msg._retryFile = file
-  } finally {
-    msg._recognizing = false
-    await scrollToBottom()
-  }
-}
-
-async function pollImageTask(taskId) {
-  const deadline = Date.now() + 90_000
-  while (Date.now() < deadline) {
-    await new Promise(r => setTimeout(r, 1500))
-    const res = await fetch(`/api/chat/image/tasks/${taskId}`, { credentials: 'include' })
-    if (res.status === 404) throw new Error('识别任务已过期，请重试')
-    if (!res.ok) continue  // 瞬时网络抖动:下一轮再试
-    const data = await res.json()
-    if (data.status === 'done') return data
-    if (data.status === 'failed') throw new Error(data.error || '识别失败')
-  }
-  throw new Error('识别超时（>90 秒），服务可能繁忙，请稍后重试')
+  if (!file || loading.value) return
+  loading.value = true
+  await askAnon({ channel: 'ledger', file }, msg, scrollToBottom)
+  loading.value = false
 }
 
 async function confirmRecord(rec) {
@@ -612,13 +551,6 @@ onActivated(() => {
 }
 
 /* 图片消息 */
-.bubble-recognizing {
-  animation: bubble-pulse 1.6s ease-in-out infinite;
-}
-@keyframes bubble-pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.55; }
-}
 .bubble-retry-btn {
   display: block;
   margin-top: 8px;

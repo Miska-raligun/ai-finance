@@ -10,6 +10,7 @@ from flask import Blueprint, g, jsonify
 
 from auth import login_required
 from services.llm_config import get_llm_config
+import config
 
 tips_bp = Blueprint("tips", __name__)
 
@@ -46,7 +47,7 @@ def get_tip():
 
     try:
         from services.llm import _call_llm
-        # temperature 高一点保证每次不一样；timeout 短，慢就 fallback
+        # temperature 高一点保证每次不一样；用短超时，慢就 fallback
         result = _call_llm(
             messages=[
                 {"role": "system", "content":
@@ -57,7 +58,7 @@ def get_tip():
             ],
             llm=llm_cfg,
             temperature=1.0,
-            timeout=8,
+            timeout=config.LLM_TIMEOUT_SHORT,
             endpoint="anon.tip",
         )
         if result and "choices" in result:

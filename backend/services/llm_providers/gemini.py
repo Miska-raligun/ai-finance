@@ -26,19 +26,51 @@ _DEFAULT_BASE = "https://generativelanguage.googleapis.com"
 
 
 def _convert_messages(messages: list[dict]) -> tuple[str, list[dict]]:
-    """OpenAI messages → (systemInstruction text, contents[])。"""
+    """OpenAI 格式的整段对话 → (systemInstruction 文本, contents[])。
+
+      * 助手 → model;用户和工具结果 → user
+      * 助手的 tool_calls → functionCall part(带回 thoughtSignature:思考类模型
+        要求下一轮原样带回,否则报错)
+      * role=tool → functionResponse part(按 tool_call_id 找回函数名)
+      * 相邻的同角色消息合并,同一轮的多个工具结果放在一条 user 里
+    """
     sys_parts: list[str] = []
     contents: list[dict] = []
+    names_by_id: dict[str, str] = {}
+
+    def push(role: str, parts: list[dict]):
+        if contents and contents[-1]["role"] == role:
+            contents[-1]["parts"].extend(parts)
+        else:
+            contents.append({"role": role, "parts": parts})
+
     for m in messages:
         role = m.get("role")
         text = m.get("content") or ""
         if role == "system":
             if isinstance(text, str) and text:
                 sys_parts.append(text)
-            continue
-        # OpenAI assistant → Gemini model；user / tool → user
-        gem_role = "model" if role == "assistant" else "user"
-        contents.append({"role": gem_role, "parts": [{"text": text}]})
+        elif role == "assistant":
+            parts: list[dict] = [{"text": text}] if text else []
+            for tc in m.get("tool_calls") or []:
+                fn = tc.get("function") or {}
+                names_by_id[tc.get("id", "")] = fn.get("name", "")
+                try:
+                    args = json.loads(fn.get("arguments") or "{}")
+                except ValueError:
+                    args = {}
+                part: dict = {"functionCall": {"name": fn.get("name", ""), "args": args}}
+                if tc.get("gemini_thought_signature"):
+                    part["thoughtSignature"] = tc["gemini_thought_signature"]
+                parts.append(part)
+            if parts:
+                push("model", parts)
+        elif role == "tool":
+            name = m.get("name") or names_by_id.get(m.get("tool_call_id", ""), "")
+            push("user", [{"functionResponse": {"name": name,
+                                                "response": {"result": text}}}])
+        else:
+            push("user", [{"text": text}])
     return "\n\n".join(sys_parts), contents
 
 
@@ -89,14 +121,17 @@ def _to_openai_response(data: dict) -> dict:
             text_parts.append(p["text"])
         elif "functionCall" in p:
             fc = p["functionCall"] or {}
-            tool_calls.append({
-                "id": "call_" + uuid.uuid4().hex[:10],
+            call = {
+                "id": fc.get("id") or "call_" + uuid.uuid4().hex[:10],
                 "type": "function",
                 "function": {
                     "name": fc.get("name", ""),
                     "arguments": json.dumps(fc.get("args") or {}, ensure_ascii=False),
                 },
-            })
+            }
+            if p.get("thoughtSignature"):
+                call["gemini_thought_signature"] = p["thoughtSignature"]
+            tool_calls.append(call)
 
     msg: dict = {"content": "\n".join(text_parts) or None}
     if tool_calls:

@@ -17,8 +17,7 @@ import base64
 import hashlib
 import hmac
 import logging
-import os
-import secrets
+import config
 
 logger = logging.getLogger(__name__)
 
@@ -42,8 +41,8 @@ except BaseException as _e:  # noqa: BLE001
 
 
 def _derive_key() -> bytes:
-    secret = (os.getenv("SECRET_KEY") or "").encode("utf-8")
-    salt = (os.getenv("LLM_SECRET_SALT") or "ai-finance-llm-config").encode("utf-8")
+    secret = config.SECRET_KEY.encode("utf-8")
+    salt = config.LLM_SECRET_SALT.encode("utf-8")
     if not secret:
         # 不应发生：app.py 启动时已校验
         raise RuntimeError("SECRET_KEY 未设置，无法派生加密密钥")
@@ -71,7 +70,7 @@ def encrypt_secret(plaintext: str) -> str:
     if f is not None:
         return _PREFIX + f.encrypt(plaintext.encode("utf-8")).decode("ascii")
     # 降级：HMAC + base64，仅做完整性 + 标记（比裸明文好，但不机密）
-    secret = (os.getenv("SECRET_KEY") or "").encode("utf-8")
+    secret = config.SECRET_KEY.encode("utf-8")
     mac = hmac.new(secret, plaintext.encode("utf-8"), hashlib.sha256).digest()
     blob = base64.urlsafe_b64encode(mac + plaintext.encode("utf-8")).decode("ascii")
     return _PREFIX + "hmac:" + blob

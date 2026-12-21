@@ -17,9 +17,9 @@
 from __future__ import annotations
 
 import logging
-import os
 import secrets
 from flask import Flask, jsonify, request
+import config
 
 logger = logging.getLogger(__name__)
 
@@ -45,7 +45,7 @@ def _new_token() -> str:
 
 
 def register_csrf(app: Flask) -> None:
-    enabled = os.getenv("CSRF_ENABLED", "1") not in ("0", "false", "False", "")
+    enabled = config.CSRF_ENABLED
     if not enabled:
         logger.warning("CSRF 校验已通过 CSRF_ENABLED=0 关闭，仅建议在内网测试时使用")
         return

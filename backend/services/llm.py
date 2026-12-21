@@ -1,8 +1,6 @@
-import os
 import logging
-import requests
 from datetime import datetime
-from constants import DEFAULT_LLM_URL, DEFAULT_LLM_MODEL, DEFAULT_PERSONA, LLM_TIMEOUT_LONG
+import config
 
 logger = logging.getLogger(__name__)
 
@@ -20,13 +18,9 @@ if not llm_logger.handlers:
 # LLM 成本上限：避免被恶意/失控调用刷爆 API 账单。两道闸：
 #   1. 单次调用拒绝（429）：当 user 当日 total_tokens 超过阈值
 #   2. 看板可见：admin/llm-usage 仍能继续看到曾经累计
-# 阈值通过环境变量配置，0 / 未设置 = 关闭，便于本地调试。
+# 阈值见 config.LLM_DAILY_TOKEN_LIMIT,0 = 不限。
 def _daily_token_limit() -> int:
-    import os as _os
-    try:
-        return max(0, int(_os.getenv("LLM_DAILY_TOKEN_LIMIT", "0")))
-    except ValueError:
-        return 0
+    return max(0, int(config.LLM_DAILY_TOKEN_LIMIT))
 
 
 class LLMQuotaExceeded(RuntimeError):
@@ -194,7 +188,7 @@ def _call_llm(
     tools: list | None = None,
     tool_choice: str | None = None,
     temperature: float = 0.3,
-    timeout: int = 10,
+    timeout: int | None = None,
     endpoint: str = "unknown",
 ) -> dict | None:
     """统一 LLM 调用入口，按 provider 字段 dispatch。
@@ -206,9 +200,10 @@ def _call_llm(
 
     llm = llm or {}
     provider_name = (llm.get("provider") or "openai").strip().lower() or "openai"
-    api_key = llm.get("apikey") or os.getenv("DEEPSEEK_API_KEY")
-    url = llm.get("url") or DEFAULT_LLM_URL
-    model = llm.get("model") or DEFAULT_LLM_MODEL
+    api_key = llm.get("apikey") or config.DEEPSEEK_API_KEY
+    url = llm.get("url") or config.DEFAULT_LLM_URL
+    model = llm.get("model") or config.DEFAULT_LLM_MODEL
+    timeout = timeout or config.LLM_TIMEOUT_LONG
 
     # 原子预占额度槽位（成功返回 row_id；超额抛；无上下文返回 None 走旧 INSERT 路径）
     slot_id: int | None = None
@@ -262,56 +257,42 @@ def _call_llm(
     return data
 
 
-class _Thinking:
-    """stream_llm 产出的"模型还在思考"标记(不是文本)。"""
-    __slots__ = ()
+def stream_completion(messages: list[dict], llm: dict | None = None, *,
+                      tools: list[dict] | None = None, temperature: float = 0.3,
+                      timeout: int | None = None, endpoint: str = "unknown"):
+    """一次模型调用(可带工具),按事件逐个产出:
 
-    def __repr__(self):
-        return "THINKING"
+        ("text", str)        正文增量
+        ("thinking", None)   推理模型还在思考(出正文前)
+        ("message", dict)    结束:完整的助手消息(content / tool_calls / reasoning_content)
+        ("error", str, code) 出错;code 为 "quota_exceeded" 或 None
 
-
-THINKING = _Thinking()
-_THINKING_EVERY = 2.0   # 推理阶段每隔这么多秒报一次信,不必每个 token 都报
-
-
-def stream_llm(messages: list[dict], llm: dict | None = None, *,
-               temperature: float = 0.5, timeout: int = 60,
-               endpoint: str = "unknown", with_thinking: bool = False):
-    """流式生成器:逐段 yield 文本增量。
-
-    provider 支持 call_stream 时走真流式;否则退回一次性 _call_llm 后整段 yield
-    (Anthropic/Gemini 目前走这条降级路径,体验上仍是"一次到位"但不报错)。
-    配额预占 / usage 记录与非流式一致。异常以 yield 一段错误文案收尾,不抛。
-
-    with_thinking=True 时,推理模型出正文之前的"思考"阶段会隔几秒 yield 一次
-    THINKING(不是 str,调用方自己判断),用来告诉用户在想、也让连接保持有数据。
-    timeout 对流式是"两次收到数据之间最多等多久",不是总时长。
+    provider 支持 call_stream 的真流式;不支持的(Anthropic / Gemini)一次性调用,
+    事件形状一样,上层不用管是哪家。配额预占和用量记录与 _call_llm 一致。
+    timeout 对流式是"两次收到数据之间最多等多久"。
     """
     from services.llm_providers import resolve as _resolve_provider
     import time as _time
 
     llm = llm or {}
     provider_name = (llm.get("provider") or "openai").strip().lower() or "openai"
-    api_key = llm.get("apikey") or os.getenv("DEEPSEEK_API_KEY")
-    url = llm.get("url") or DEFAULT_LLM_URL
-    model = llm.get("model") or DEFAULT_LLM_MODEL
+    api_key = llm.get("apikey") or config.DEEPSEEK_API_KEY
+    url = llm.get("url") or config.DEFAULT_LLM_URL
+    model = llm.get("model") or config.DEFAULT_LLM_MODEL
+    timeout = timeout or config.LLM_TIMEOUT_LONG
 
-    slot_id: int | None = None
     try:
         slot_id = _reserve_quota_slot(endpoint, model, provider_name)
     except LLMQuotaExceeded as e:
-        logger.warning("LLM(stream) quota exceeded endpoint=%s", endpoint)
         _record_usage(endpoint, model, None, status="quota_exceeded",
                       error_reason=str(e), provider=provider_name)
-        yield "⏳ 今日 AI 额度已用完，明天 0 点自动重置。"
+        yield ("error", str(e), "quota_exceeded")
         return
 
     provider = _resolve_provider(provider_name)
     t0 = _time.perf_counter()
     usage: dict = {}
     err: str | None = None
-    got_any = False
-    last_tick = 0.0
 
     def _finish(status):
         elapsed = int((_time.perf_counter() - t0) * 1000)
@@ -323,151 +304,47 @@ def stream_llm(messages: list[dict], llm: dict | None = None, *,
             _record_usage(endpoint, model, data, latency_ms=elapsed, status=status,
                           error_reason=err, provider=provider_name)
 
-    stream_fn = getattr(provider, "call_stream", None)
     try:
+        stream_fn = getattr(provider, "call_stream", None)
         if stream_fn is not None:
-            for ev in stream_fn(messages=messages, api_key=api_key, url=url,
-                                model=model, temperature=temperature, timeout=timeout):
+            for ev in stream_fn(messages=messages, api_key=api_key, url=url, model=model,
+                                tools=tools, temperature=temperature, timeout=timeout):
                 if "delta" in ev:
-                    got_any = True
-                    yield ev["delta"]
+                    yield ("text", ev["delta"])
                 elif "reasoning" in ev:
-                    now = _time.perf_counter()
-                    if with_thinking and now - last_tick >= _THINKING_EVERY:
-                        last_tick = now
-                        yield THINKING
+                    yield ("thinking", None)
                 elif "usage" in ev:
-                    usage = ev["usage"]
+                    usage = ev["usage"] or {}
                 elif "error" in ev:
                     err = ev["error"]
                     break
+                elif "message" in ev:
+                    _finish("success")
+                    yield ("message", ev["message"])
+                    return
         else:
-            # 降级:非流式一次性调用,整段吐出
-            data = provider.call(messages=messages, api_key=api_key, url=url,
-                                 model=model, temperature=temperature, timeout=timeout)
+            data = provider.call(messages=messages, api_key=api_key, url=url, model=model,
+                                 tools=tools, tool_choice="auto" if tools else None,
+                                 temperature=temperature, timeout=timeout)
             if data and "choices" in data:
                 usage = data.get("usage") or {}
-                content = data["choices"][0]["message"].get("content") or ""
-                got_any = bool(content)
-                yield content
-            else:
-                err = ((data or {}).get("error") or {}).get("message") or "无响应"
+                msg = dict(data["choices"][0].get("message") or {})
+                msg["role"] = "assistant"
+                if msg.get("content"):
+                    yield ("text", msg["content"])
+                _finish("success")
+                yield ("message", msg)
+                return
+            e = (data or {}).get("error") or {}
+            err = (e.get("message") if isinstance(e, dict) else str(e)) or "模型无响应"
     except Exception as e:  # noqa: BLE001
-        logger.exception("stream_llm 异常 endpoint=%s", endpoint)
-        err = str(e)
+        logger.exception("stream_completion 异常 endpoint=%s", endpoint)
+        err = str(e) or "调用异常"
 
-    if err and not got_any:
-        yield f"\n⚠️ 生成失败：{err}"
-    _finish("success" if (got_any and not err) else ("error" if err else "success"))
+    err = err or "模型没有返回完整结果"
+    _finish("timeout" if "超时" in err or "timeout" in err.lower() else "error")
+    yield ("error", err, None)
 
-
-def call_llm_intent(message: str, llm: dict | None = None, finance_tools: list | None = None,
-                    extra_system: str | None = None, timeout: int = 10) -> dict | None:
-    """意图识别（带工具调用）。extra_system 可注入用户长期画像等上下文。
-
-    timeout 默认 10s(纯文字聊天输入短、够用);图片识别把整段 OCR 文本转记账时
-    内容长得多,调用方应显式传更长的超时。
-    """
-    today_str = datetime.now().strftime("%Y-%m-%d")
-    messages = [
-        {"role": "system", "content": f"今天是 {today_str}。你是智能财务助手，根据用户输入调用合适的工具完成记账操作。用户有多个操作时可同时调用多个工具。闲聊时不调用工具。"},
-    ]
-    if extra_system:
-        messages.append({"role": "system", "content": extra_system})
-    messages.append({"role": "user", "content": message})
-    return _call_llm(
-        messages, llm=llm, tools=finance_tools, tool_choice="auto", temperature=0.3,
-        timeout=timeout, endpoint="chat.intent",
-    )
-
-
-def _summary_messages(user_msg: str, handler_result: str, llm: dict | None) -> list[dict]:
-    llm = llm or {}
-    persona = llm.get("persona") or DEFAULT_PERSONA
-    summary_prompt = (
-        f"你是{persona}，你的名字叫Anon。请根据用户的操作结果进行总结和建议。\n"
-        f"用户输入：{user_msg}\n"
-        f"系统执行结果：{handler_result}\n"
-        "请用自然语言总结这次操作及执行结果，并提出简短合理的建议（50字以内）,不要添加不必要的格式化符号。\n"
-        "当系统执行结果涉及具体数值时，必须保留全部数值，严禁省略！\n"
-        "涉及总额（总支出、总收入、结余）时，一律使用系统执行结果里直接给出的总额；排行只列了前几名，严禁把排行里的分类金额相加当作总额！\n"
-        "回复尽量人性化且风趣。\n"
-        "不要做()括起来的额外回复。\n"
-        "如果用户此次操作为本月消费分析请求，给出消费行为详细分析及评分，此时不限制回答字数，必须分别分析当月消费和总体消费，严禁混淆分析！"
-    )
-    return [
-        {"role": "system", "content": "你是一个善于总结和分析的财务顾问。"},
-        {"role": "user", "content": summary_prompt},
-    ]
-
-
-def call_llm_summary(user_msg: str, handler_result: str, llm: dict | None = None) -> str:
-    """操作结果总结"""
-    messages = _summary_messages(user_msg, handler_result, llm)
-    # 聊天页「本月分析 / 推荐预算 / 预算余额 / 存钱建议」都走这里:先调工具查账,
-    # 再让模型写分析。本月分析要求"不限字数的详细分析",原来写死 30s,
-    # 慢一点的模型(尤其带推理的)还没写完就被判超时。和其它长生成一样用 LLM_TIMEOUT_LONG。
-    # 注意这是同步请求:Nginx 的 proxy_read_timeout、Cloudflare 的 100s 上限也会卡住它。
-    result = _call_llm(messages, llm=llm, timeout=LLM_TIMEOUT_LONG, endpoint="chat.summary")
-    if result and "choices" in result:
-        return result["choices"][0]["message"]["content"]
-    if result and "error" in result:
-        logger.error("DeepSeek API error: %s", result["error"])
-        return "❌ 分析失败：" + result["error"].get("message", "未知错误")
-    return "⚠️ 暂时无法获取 AI 总结，请稍后重试"
-
-
-def stream_llm_summary(user_msg: str, handler_result: str, llm: dict | None = None):
-    """call_llm_summary 的流式版:同一套提示词,逐段 yield(含 THINKING 标记)。"""
-    yield from stream_llm(_summary_messages(user_msg, handler_result, llm), llm=llm,
-                          temperature=0.3, timeout=LLM_TIMEOUT_LONG,
-                          endpoint="chat.summary", with_thinking=True)
-
-
-def _chat_messages(history: list[dict], llm: dict | None,
-                   extra_system: str | None) -> list[dict]:
-    llm = llm or {}
-    persona = llm.get("persona") or DEFAULT_PERSONA
-    prompt = (
-        f"你是{persona}，你的名字叫Anon。可以和用户闲聊，并在合适的时候提醒保持良好的记账习惯。\n"
-        "回答控制在50字以内。"
-    )
-    messages = [{"role": "system", "content": prompt}]
-    if extra_system:
-        messages.append({"role": "system", "content": extra_system})
-    messages += history[-10:]
-    return messages
-
-
-def call_llm_chat(history: list[dict], llm: dict | None = None,
-                  extra_system: str | None = None) -> str:
-    """当用户没有执行记账相关操作时，与其闲聊。"""
-    messages = _chat_messages(history, llm, extra_system)
-    result = _call_llm(messages, llm=llm, timeout=10, endpoint="chat.freeform")
-    if result and "choices" in result:
-        return result["choices"][0]["message"]["content"]
-    return "⚠️ 暂时无法回复"
-
-
-def stream_llm_chat(history: list[dict], llm: dict | None = None,
-                    extra_system: str | None = None):
-    """call_llm_chat 的流式版。闲聊回复本来就短,不报 THINKING。"""
-    yield from stream_llm(_chat_messages(history, llm, extra_system), llm=llm,
-                          temperature=0.3, timeout=30, endpoint="chat.freeform")
-
-
-def call_llm_budget_advice(prompt: str, llm: dict | None = None) -> str:
-    """预算建议 LLM 调用（供 handlers.py 使用）"""
-    messages = [{"role": "user", "content": prompt}]
-    result = _call_llm(messages, llm=llm, temperature=0.5, timeout=60, endpoint="budget.advice")
-    if result is None:
-        raise RuntimeError("预算推荐 API 调用失败")
-    if "choices" not in result:
-        raise RuntimeError(f"预算推荐 API 响应异常：{result.get('error', result)}")
-    return result["choices"][0]["message"]["content"]
-
-
-# ===== 投资顾问相关 =====
 
 def call_llm_rebalance_suggest(risk_level: str | None, types: list[dict],
                                 by_type: list[dict], llm: dict | None = None) -> dict | None:
@@ -483,7 +360,7 @@ def call_llm_rebalance_suggest(risk_level: str | None, types: list[dict],
         {"role": "system", "content": REBALANCE_SUGGEST_SYSTEM},
         {"role": "user", "content": build_rebalance_prompt(risk_level, types, by_type)},
     ]
-    result = _call_llm(messages, llm=llm, temperature=0.3, timeout=30, endpoint="invest.rebalance")
+    result = _call_llm(messages, llm=llm, temperature=0.3, timeout=config.LLM_TIMEOUT_LONG, endpoint="invest.rebalance")
     if not result or "choices" not in result:
         return None
     content = (result["choices"][0]["message"]["content"] or "").strip()
@@ -518,41 +395,6 @@ def call_llm_rebalance_suggest(risk_level: str | None, types: list[dict],
     }
 
 
-def _portfolio_messages(allocation, drift, returns, risk_level, holdings) -> list[dict]:
-    from prompts.investment import PORTFOLIO_ANALYST_SYSTEM, build_portfolio_analyst_prompt
-    return [
-        {"role": "system", "content": PORTFOLIO_ANALYST_SYSTEM},
-        {"role": "user", "content": build_portfolio_analyst_prompt(
-            allocation, drift, returns, risk_level, holdings=holdings,
-        )},
-    ]
-
-
-def stream_portfolio_advice(allocation: dict, drift: list[dict], returns: dict,
-                            risk_level: str | None = None, llm: dict | None = None,
-                            holdings: list[dict] | None = None):
-    """一键诊断持仓的流式版:同一套提示词,末尾附免责声明。"""
-    from prompts.investment import DISCLAIMER
-    yield from stream_llm(_portfolio_messages(allocation, drift, returns, risk_level, holdings),
-                          llm=llm, temperature=0.4, timeout=LLM_TIMEOUT_LONG,
-                          endpoint="invest.portfolio_advice", with_thinking=True)
-    yield DISCLAIMER
-
-
-def call_llm_portfolio_advice(allocation: dict, drift: list[dict], returns: dict,
-                              risk_level: str | None = None, llm: dict | None = None,
-                              holdings: list[dict] | None = None) -> str:
-    """Portfolio Analyst：输入持仓 + 漂移 + 回报 + 单品种明细，输出诊断与行动项。"""
-    from prompts.investment import DISCLAIMER
-    messages = _portfolio_messages(allocation, drift, returns, risk_level, holdings)
-    result = _call_llm(messages, llm=llm, temperature=0.4, timeout=60, endpoint="invest.portfolio_advice")
-    if result and "choices" in result:
-        return result["choices"][0]["message"]["content"] + DISCLAIMER
-    if result and "error" in result:
-        return f"⚠️ 投资分析失败：{result['error'].get('message', '未知错误')}" + DISCLAIMER
-    return "⚠️ 暂时无法获取投资分析，请稍后再试。" + DISCLAIMER
-
-
 def call_llm_goal_plan(goal: dict, plan: dict, llm: dict | None = None) -> str:
     """Goal Coach：输入目标 + 三档方案，输出 Markdown 表格与建议。"""
     from prompts.investment import GOAL_COACH_SYSTEM, build_goal_coach_prompt, DISCLAIMER
@@ -560,7 +402,7 @@ def call_llm_goal_plan(goal: dict, plan: dict, llm: dict | None = None) -> str:
         {"role": "system", "content": GOAL_COACH_SYSTEM},
         {"role": "user", "content": build_goal_coach_prompt(goal, plan)},
     ]
-    result = _call_llm(messages, llm=llm, temperature=0.4, timeout=60, endpoint="invest.goal_plan")
+    result = _call_llm(messages, llm=llm, temperature=0.4, timeout=config.LLM_TIMEOUT_LONG, endpoint="invest.goal_plan")
     if result and "choices" in result:
         return result["choices"][0]["message"]["content"] + DISCLAIMER
     if result and "error" in result:
@@ -606,7 +448,7 @@ def call_llm_risk_questionnaire(answers: dict, llm: dict | None = None) -> dict:
         {"role": "system", "content": RISK_QUIZ_SYSTEM},
         {"role": "user", "content": build_risk_quiz_prompt(answers)},
     ]
-    result = _call_llm(messages, llm=llm, temperature=0.2, timeout=20, endpoint="invest.risk_quiz")
+    result = _call_llm(messages, llm=llm, temperature=0.2, timeout=config.LLM_TIMEOUT_SHORT, endpoint="invest.risk_quiz")
     content = ""
     if result and "choices" in result:
         content = result["choices"][0]["message"]["content"] or ""
@@ -657,7 +499,7 @@ def call_llm_categorize(note: str, candidates: list[str], llm: dict | None = Non
         )},
         {"role": "user", "content": f"备注：{note}"},
     ]
-    result = _call_llm(messages, llm=llm, temperature=0.0, timeout=10, endpoint="smart.categorize")
+    result = _call_llm(messages, llm=llm, temperature=0.0, timeout=config.LLM_TIMEOUT_SHORT, endpoint="smart.categorize")
     if not result or "choices" not in result:
         return None
     raw = (result["choices"][0]["message"]["content"] or "").strip()
@@ -668,7 +510,7 @@ def call_llm_categorize(note: str, candidates: list[str], llm: dict | None = Non
 
 
 def call_llm_monthly_report(insights: dict, llm: dict | None = None) -> str:
-    """生成 Markdown 月度报告。"""
+    """生成 Markdown 月度报告。失败抛 RuntimeError(带原因),由后台作业记成 failed。"""
     import json as _json
     period = insights.get("period")
     today_str = datetime.now().strftime("%Y-%m-%d")
@@ -698,19 +540,13 @@ def call_llm_monthly_report(insights: dict, llm: dict | None = None) -> str:
         {"role": "system", "content": system},
         {"role": "user", "content": user_msg},
     ]
-    # 月报 LLM 输出量大（7 章节 + 表格 + 列表），DeepSeek/SiliconFlow 经常 90~150s。
-    # 异步路径下不会阻塞 worker，单次给到 180s；超时后再延长重试一次。
-    result = _call_llm(messages, llm=llm, temperature=0.5, timeout=180,
+    # 月报输出量大(7 章节 + 表格),慢模型要一两分钟;它在后台作业里跑,超时用长的
+    result = _call_llm(messages, llm=llm, temperature=0.5, timeout=config.LLM_TIMEOUT_LONG,
                        endpoint="smart.monthly_report")
-    if not result or (isinstance(result, dict) and "error" in result):
-        err_msg = (result or {}).get("error", {}).get("message", "")
-        if "超时" in err_msg or "timeout" in err_msg.lower():
-            logger.warning("monthly_report 首次超时，延长 timeout 重试一次")
-            result = _call_llm(messages, llm=llm, temperature=0.5, timeout=240,
-                               endpoint="smart.monthly_report")
     if result and "choices" in result:
         return result["choices"][0]["message"]["content"]
-    return f"# {period} 月度报告\n\n⚠️ 生成失败，请稍后重试。"
+    err = (result or {}).get("error") or {}
+    raise RuntimeError((err.get("message") if isinstance(err, dict) else str(err)) or "模型无响应")
 
 
 def call_llm_profile_extract(history: list[dict], old_facts: dict | None = None,
@@ -731,7 +567,7 @@ def call_llm_profile_extract(history: list[dict], old_facts: dict | None = None,
         )},
         {"role": "user", "content": f"旧 facts：{old_str}\n\n最近对话片段：\n{snippets}"},
     ]
-    result = _call_llm(messages, llm=llm, temperature=0.2, timeout=20, endpoint="smart.profile")
+    result = _call_llm(messages, llm=llm, temperature=0.2, timeout=config.LLM_TIMEOUT_SHORT, endpoint="smart.profile")
     if not result or "choices" not in result:
         return None
     content = (result["choices"][0]["message"]["content"] or "").strip()
@@ -745,33 +581,3 @@ def call_llm_profile_extract(history: list[dict], old_facts: dict | None = None,
             return _json.loads(m.group(0))
         except _json.JSONDecodeError:
             return None
-
-
-def _advisor_messages(history: list[dict], context: dict | None):
-    import json as _json
-    from prompts.investment import ADVISOR_CHAT_SYSTEM
-    ctx_msg = ""
-    if context:
-        ctx_msg = "\n\n当前用户数据摘要：\n```json\n" + _json.dumps(context, ensure_ascii=False) + "\n```"
-    return [{"role": "system", "content": ADVISOR_CHAT_SYSTEM + ctx_msg}] + history[-10:]
-
-
-def stream_advisor_chat(history: list[dict], context: dict | None = None, llm: dict | None = None):
-    """投资顾问对话的流式版:逐段 yield 文本增量,末尾附免责声明。"""
-    from prompts.investment import DISCLAIMER
-    messages = _advisor_messages(history, context)
-    yield from stream_llm(messages, llm=llm, temperature=0.5, timeout=LLM_TIMEOUT_LONG,
-                          endpoint="invest.advisor_chat", with_thinking=True)
-    yield DISCLAIMER
-
-
-def call_llm_advisor_chat(history: list[dict], context: dict | None = None, llm: dict | None = None) -> str:
-    """投资顾问对话：在 system 中注入用户资产/目标摘要，再接 history。"""
-    from prompts.investment import DISCLAIMER
-    messages = _advisor_messages(history, context)
-    result = _call_llm(messages, llm=llm, temperature=0.5, timeout=30, endpoint="invest.advisor_chat")
-    if result and "choices" in result:
-        return result["choices"][0]["message"]["content"] + DISCLAIMER
-    if result and "error" in result:
-        return f"⚠️ 顾问服务失败：{result['error'].get('message', '未知错误')}" + DISCLAIMER
-    return "⚠️ 暂时无法回复，请稍后再试。" + DISCLAIMER

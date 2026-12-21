@@ -12,6 +12,10 @@ import pytest
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BACKEND_DIR))
 
+# 日志(含首启管理员密码文件)写进临时目录,别落到仓库的 backend/logs 里。
+# 在 import 任何后端模块之前设好:有的模块 import 时就建日志文件。
+os.environ["LOG_DIR"] = tempfile.mkdtemp(prefix="aif-test-logs-")
+
 
 @pytest.fixture
 def temp_db(monkeypatch):
@@ -39,7 +43,7 @@ def app(temp_db, monkeypatch):
 
     from flask import Flask
     from errors import register_error_handlers
-    from rate_limit import init_limiter, apply_endpoint_limits
+    from rate_limit import init_limiter
 
     flask_app = Flask(__name__)
     flask_app.secret_key = "test-secret"
@@ -68,10 +72,11 @@ def app(temp_db, monkeypatch):
     from routes.travel import travel_bp
     from routes.travel_ai import travel_ai_bp
     from routes.ai_jobs import ai_jobs_bp
+    from routes.chat import chat_bp
 
     for bp in [auth_bp, records_bp, income_bp, categories_bp, budgets_bp, stats_bp, admin_bp,
                investment_bp, reports_bp, export_bp, import_bp, health_bp, recurring_bp, receipts_bp,
-               tips_bp, decide_bp, checkup_bp, travel_bp, travel_ai_bp, ai_jobs_bp]:
+               tips_bp, decide_bp, checkup_bp, travel_bp, travel_ai_bp, ai_jobs_bp, chat_bp]:
         flask_app.register_blueprint(bp)
 
     yield flask_app

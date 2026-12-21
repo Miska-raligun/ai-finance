@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from constants import DEFAULT_LLM_URL, DEFAULT_LLM_MODEL
 from services.llm_config import current_llm, save_llm_config
+import config
 
 
 def _uid(app):
@@ -21,8 +21,8 @@ def test_no_row_uses_constants(app, auth_client):
         from flask import g
         g.user_id = uid
         cfg = current_llm({})
-    assert cfg["url"] == DEFAULT_LLM_URL
-    assert cfg["model"] == DEFAULT_LLM_MODEL
+    assert cfg["url"] == config.DEFAULT_LLM_URL
+    assert cfg["model"] == config.DEFAULT_LLM_MODEL
 
 
 def test_stale_row_without_key_does_not_override_constants(app, auth_client):
@@ -36,8 +36,8 @@ def test_stale_row_without_key_does_not_override_constants(app, auth_client):
                         apikey="", model="Pro/deepseek-ai/DeepSeek-V3",
                         persona="老配置", provider="openai")
         cfg = current_llm({})
-    assert cfg["model"] == DEFAULT_LLM_MODEL          # 不是残留的 V3
-    assert cfg["url"] == DEFAULT_LLM_URL              # 不是残留的 old.example
+    assert cfg["model"] == config.DEFAULT_LLM_MODEL          # 不是残留的 V3
+    assert cfg["url"] == config.DEFAULT_LLM_URL              # 不是残留的 old.example
     assert cfg.get("persona") == "老配置"             # 个性化保留
 
 

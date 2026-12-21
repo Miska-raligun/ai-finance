@@ -14,7 +14,7 @@ def conn(temp_db):
     """复用 conftest 的 temp_db 路径，给纯 sqlite 连接做测试。"""
     import db as db_mod
     db_mod.init_db()
-    c = sqlite3.connect(db_mod.DB_FILE)
+    c = sqlite3.connect(db_mod.db_path())
     c.row_factory = sqlite3.Row
     yield c
     c.close()

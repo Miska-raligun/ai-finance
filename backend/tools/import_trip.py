@@ -26,6 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from jsliteral import load_literal  # noqa: E402
 from services.trip_detail import merge_spots_into_stops
+import config
 
 # spots 是老结构(景点名 + 时长),读进来后并进 stops——地点只有一份
 _DAY_KEYS = ("sched", "spots", "todo", "cam", "buy", "warn", "stay", "stops")
@@ -194,7 +195,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="把静态行程页导入成账本里的一趟行程")
     ap.add_argument("--html", required=True, type=Path)
     ap.add_argument("--user", required=True, help="导入到哪个用户名下")
-    ap.add_argument("--db", default=os.getenv("DB_FILE", "records.db"))
+    ap.add_argument("--db", default=config.DB_FILE)
     ap.add_argument("--trip-id", type=int, help="导入到已有行程；不给则新建")
     ap.add_argument("--title")
     ap.add_argument("--subtitle")

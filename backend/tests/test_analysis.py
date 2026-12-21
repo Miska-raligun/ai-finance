@@ -1,7 +1,6 @@
-"""「本月分析」工具的输出:总额要把所有分类都算上,而不是只算排行里的前几名。"""
+"""analyze_spend 工具:总额要把所有分类都算上,排行只列前几名,已删的不算。"""
 from __future__ import annotations
 
-import re
 from datetime import datetime
 
 import pytest
@@ -44,42 +43,45 @@ def seeded(app, auth_client):
 
 
 def _run(app, uid, month=None):
-    import handlers
-    with app.app_context():
-        return handlers.analyze_spend(uid, {"月份": month} if month else {})
+    from handlers.ledger_tools import analyze_spend
+    from tool_registry import acting_as
+    with app.app_context(), acting_as(uid):
+        return analyze_spend(month or "")
 
 
 def test_total_includes_every_category_not_just_top5(app, seeded):
     out = _run(app, seeded)
     # 7 个分类合计 2800;前 5 名只有 2650
-    assert "本月总支出 ¥2800.00" in out
-    assert "（7 笔，7 个分类）" in out
-    assert "其余 2 个分类合计 ¥150.00" in out
-    # 排行确实只列 5 个
-    month_block = out.split("💸 本月支出排行")[1].split("📌")[0]
-    assert len(re.findall(r"👉", month_block)) == 5
+    assert out["spend_total"] == 2800.0
+    assert out["spend_count"] == 7
+    ranking = out["spend_ranking"]
+    assert len(ranking["top"]) == 5
+    assert ranking["others_count"] == 2 and ranking["others_total"] == 150.0
+    assert ranking["top"][0] == {"category": "餐饮", "amount": 1200.0, "share_pct": 42.86}
 
 
 def test_deleted_records_are_excluded(app, seeded):
     out = _run(app, seeded)
-    assert "9999" not in out and "其它" not in out
-    assert "本月总收入 ¥8000.00" in out          # 已删的 5000 加班费不算
-    assert "本月结余 ¥5200.00" in out
+    cats = [r["category"] for r in out["spend_ranking"]["top"]]
+    assert "其它" not in cats
+    assert out["income_total"] == 8000.0          # 已删的 5000 加班费不算
+    assert out["balance"] == 5200.0
 
 
 def test_month_over_month_uses_full_total(app, seeded):
+    prev = _run(app, seeded)["previous_month"]
+    assert prev["spend_total"] == 1000.0
+    assert prev["spend_change_pct"] == 180.0      # 2800 vs 1000
+
+
+def test_all_time_kept_separate(app, seeded):
+    """历史累计单独放在 all_time 里,别和本月混在一起。"""
     out = _run(app, seeded)
-    # 本月 2800 vs 上月 1000:↑180%
-    assert "支出：¥2800.00 ↑ 180.0%（上月 ¥1000.00）" in out
+    assert out["all_time"]["spend_total"] == 2800.0 + 1000.0 + 10 * 5000
+    assert out["spend_total"] == 2800.0
 
 
 def test_explicit_month_and_empty_month(app, seeded):
     out = _run(app, seeded, "2019-06")
-    assert "本月总支出 ¥0.00" in out
-    assert "暂无支出记录" in out
-
-
-def test_summary_prompt_forbids_summing_the_ranking():
-    from services.llm import _summary_messages
-    prompt = _summary_messages("分析一下我本月的财务状况", "…", {})[1]["content"]
-    assert "严禁把排行里的分类金额相加当作总额" in prompt
+    assert out["month"] == "2019-06"
+    assert out["spend_total"] == 0.0 and out["spend_ranking"]["top"] == []

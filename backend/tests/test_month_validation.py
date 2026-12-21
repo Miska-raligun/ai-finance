@@ -46,7 +46,3 @@ def test_calibrate_apply_rejects_bad_month(auth_client):
                                                               "suggested_budget": 100}]})
     assert r.status_code == 400
 
-
-def test_report_status_rejects_bad_month(auth_client):
-    assert auth_client.get("/api/reports/2026-13/status").status_code == 400
-    assert auth_client.get("/api/reports/2026-13").status_code == 400

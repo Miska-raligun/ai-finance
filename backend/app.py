@@ -1,11 +1,9 @@
-from dotenv import load_dotenv
-load_dotenv()
+import config  # 第一个 import:它负责读 backend/.env
 
 # 日志必须最先初始化，确保后续 import 的模块沿用集中配置
 from logging_config import setup_logging
 setup_logging()
 
-import os
 import sys
 import logging
 from datetime import timedelta
@@ -21,7 +19,7 @@ _logger = logging.getLogger(__name__)
 
 # SECRET_KEY 必须通过环境变量提供：临时随机值会让所有 session 在重启后失效，
 # 也无法在多进程间共享，对生产环境是隐形的可用性 / 安全风险。
-_secret = os.getenv("SECRET_KEY", "").strip()
+_secret = config.SECRET_KEY.strip()
 if not _secret:
     _logger.critical(
         "SECRET_KEY 未配置：请在 backend/.env 中设置（建议 `openssl rand -hex 32`）。"
@@ -32,9 +30,8 @@ if len(_secret) < 32:
     _logger.warning("SECRET_KEY 长度过短（<32 字符），建议使用 `openssl rand -hex 32` 重新生成。")
 
 # 仅允许显式配置过的来源跨域携带 cookie。开发环境可通过 .env 覆盖。
-_origins_env = os.getenv("ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")
-_allowed_origins = [o.strip() for o in _origins_env.split(",") if o.strip()]
-_cookie_secure = os.getenv("SESSION_COOKIE_SECURE", "0") not in ("0", "false", "False", "")
+_allowed_origins = config.ALLOWED_ORIGINS
+_cookie_secure = config.SESSION_COOKIE_SECURE
 
 init_db()
 cleanup_all_empty_categories()
@@ -49,7 +46,7 @@ app.config.update(
     SESSION_COOKIE_SAMESITE="Lax",
     SESSION_COOKIE_SECURE=_cookie_secure,
     # 单请求体上限（含 OCR 图片）。可通过环境变量按需放宽。
-    MAX_CONTENT_LENGTH=int(os.getenv("MAX_CONTENT_LENGTH_MB", "8")) * 1024 * 1024,
+    MAX_CONTENT_LENGTH=config.MAX_CONTENT_LENGTH_MB * 1024 * 1024,
 )
 CORS(app, supports_credentials=True, origins=_allowed_origins,
      expose_headers=["X-Request-Id", "X-CSRF-Token"])
@@ -77,7 +74,7 @@ _csp_default = (
     "base-uri 'self'; "
     "frame-ancestors 'none'"
 )
-_csp = os.getenv("CONTENT_SECURITY_POLICY", _csp_default)
+_csp = config.CONTENT_SECURITY_POLICY or _csp_default
 
 
 @app.after_request
@@ -136,11 +133,6 @@ for bp in [auth_bp, chat_bp, records_bp, income_bp,
 # （_inflight 字典仅内存），前端无限轮询。这里标记为 failed 让用户能重新发起。
 with app.app_context():
     try:
-        from services.reports import cleanup_orphan_reports
-        cleanup_orphan_reports()
-    except Exception:  # noqa: BLE001
-        _logger.exception("启动时清理孤儿 pending/running 报告失败（不阻断启动）")
-    try:
         # 旧版本存下的大图就地缩成显示尺寸;已经合格的只读个文件头,很快
         from services.trip_photos import shrink_existing_photos
         shrink_existing_photos()
@@ -152,33 +144,15 @@ with app.app_context():
     except Exception:  # noqa: BLE001
         _logger.exception("启动时清理中断的 AI 任务失败（不阻断启动）")
 
-# LLM 成本敏感端点的用户级限流（IP 级仍由 llm_security_middleware 兜底）
-apply_endpoint_limits(app, {
-    "chat.chat": "60/minute",
-    "chat.chat_async": "60/minute",
-    "chat.chat_image": "10/minute",
-    "chat.commit_record": "120/minute",
-    "investment.advisor_chat": "30/minute",
-    "investment.advisor_chat_async": "30/minute",
-    "investment.submit_risk_quiz": "10/minute",
-    "reports.api_generate_report": "5/minute",
-    "reports.api_recap": "20/minute",
-    "checkup.api_compute": "10/minute",
-    # 整趟生成会连着跑十几次 LLM,按次数限更合适
-    "travel_ai.ai_generate": "5/minute",
-    "travel_ai.ai_extract": "20/minute",
-    "travel_ai.ai_fill_days": "5/minute",
-    "travel_ai.ai_fill_spots": "5/minute",
-    "travel_ai.ai_block": "30/minute",
-})
+# 各接口的限流规则在 config.RATE_LIMITS(按用户;IP 级由安全中间件兜底)
+apply_endpoint_limits(app, config.RATE_LIMITS)
 
 if __name__ == "__main__":
     from waitress import serve
-    from constants import LLM_TIMEOUT_LONG
 
     # waitress 默认 channel_timeout=120s:请求拖过两分钟,它自己就把连接掐了,
-    # 哪怕后端还在等 LLM。LLM_TIMEOUT_LONG 调到 300 时这条线必须跟着抬,
+    # 哪怕后端还在等 LLM。config.LLM_TIMEOUT_LONG 调到 300 时这条线必须跟着抬,
     # 否则表现是"点了没反应",而日志里什么错都看不到。
     # 留 30s 余量给收尾;这个值同时也是空闲连接的回收时间,个人用量无所谓。
     serve(app, host="0.0.0.0", port=5000,
-          channel_timeout=max(120, LLM_TIMEOUT_LONG + 30))
+          channel_timeout=max(120, config.LLM_TIMEOUT_LONG + 30))

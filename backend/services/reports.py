@@ -1,36 +1,23 @@
 """月度报告生成：聚合数据 → LLM 写 Markdown → 持久化到 reports 表。
 
-异步设计：LLM 写 7 个章节 + 表格的 Markdown 经常 > 60s，同步会被 nginx /
-Waitress / 前端 timeout 砍掉。改为：
-  * POST 立即在 reports 表写 status='pending' 行 + 启动后台线程
-  * 后台线程切 status='running' → 调 LLM → 写 content + status='done'
-  * 失败写 status='failed' + error_message
-  * 前端轮询 GET /api/reports/<period>/status
+LLM 写一整篇带表格的报告经常要一两分钟,所以生成走 ai_jobs 后台作业
+(和体检、行程、聊天同一个线程池、同一个状态端点):
+  * POST /api/reports/generate 立刻返回 job_id;该月没有任何数据时直接写好"空报告"
+  * 同一个月已经在生成就复用那个作业,不重复打 LLM
+  * 前端轮询 /api/ai-jobs/<id>,done 之后取 /api/reports/<period>
+reports 表只存**写好的**报告;生成中 / 失败的状态都在 ai_jobs 里。
 """
 from __future__ import annotations
 
 import json
 import logging
-import os
-import sqlite3
-import threading
-from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from typing import Optional
 
-import db as db_module            # 按模块引用，见 _run_async 里的说明
 from db import get_db
+from services import ai_jobs
 
 logger = logging.getLogger(__name__)
-
-# 单 worker 串行：避免一个用户连点 N 次重复跑 LLM；多个用户并发由 ThreadPool
-# 自动排队。LLM 本身有每用户每日 token 配额做兜底。
-_REPORT_EXECUTOR = ThreadPoolExecutor(
-    max_workers=int(os.getenv("REPORT_WORKERS", "2")),
-    thread_name_prefix="report-gen",
-)
-_inflight: dict[tuple[int, str], threading.Event] = {}
-_inflight_lock = threading.Lock()
 
 
 def _aggregate(user_id: int, period: str) -> dict:
@@ -129,11 +116,8 @@ def _aggregate_portfolio(user_id: int) -> dict:
 
 def generate_monthly_report(user_id: int, period: Optional[str] = None,
                             llm: Optional[dict] = None) -> dict:
-    """启动异步生成。立即返回 {period, status: 'pending'|'running'|'done', ...}。
-
-    历史路径调用方仍可拿到 content（当无 LLM 调用时直接返回静态内容）；
-    需要走 LLM 的场景会立即返回 pending，前端通过 status 端点轮询。
-    """
+    """启动生成。该月没有任何数据:直接写好空报告,返回 status=done + content;
+    否则排一个后台作业,返回 status=pending + job_id。"""
     if not period:
         period = datetime.now().strftime("%Y-%m")
 
@@ -145,7 +129,7 @@ def generate_monthly_report(user_id: int, period: Optional[str] = None,
     if not has_activity and not has_portfolio:
         # 无数据时直接落库为 done，跳过 LLM
         empty_content = f"# {period} 月度报告\n\n📭 该月无任何记录，无需生成报告。"
-        _upsert_report(user_id, period, empty_content, insights, status="done", now=now)
+        _upsert_report(user_id, period, empty_content, insights, now=now)
         return {
             "period": period,
             "status": "done",
@@ -155,124 +139,49 @@ def generate_monthly_report(user_id: int, period: Optional[str] = None,
             "stored": True,
         }
 
-    # 已有 running/pending 任务则不重复启动
-    key = (user_id, period)
-    with _inflight_lock:
-        if key in _inflight:
-            return {
-                "period": period,
-                "status": "running",
-                "message": "已有报告生成任务在跑，请稍候并轮询 status 端点",
-            }
-        _inflight[key] = threading.Event()
-
-    # 占位行：让前端立即能看到 status=pending
-    _upsert_report(user_id, period, content=None, insights=insights,
-                   status="pending", now=now)
-
-    _REPORT_EXECUTOR.submit(_run_async, user_id, period, insights, llm)
-
+    job_id = ai_jobs.submit(user_id, "monthly_report", {"period": period}, llm,
+                            dedup_key=f"report:{period}")
     return {
         "period": period,
         "status": "pending",
-        "message": "报告生成已开始，请轮询 status 端点（一般 1-3 分钟内完成）",
-        "created_at": now,
+        "job_id": job_id,
+        "message": "报告生成已开始（一般 1-3 分钟内完成）",
     }
 
 
-def _run_async(user_id: int, period: str, insights: dict, llm: Optional[dict]) -> None:
-    """后台线程入口：独立 sqlite 连接，避免与 Flask 请求线程的 g.db 冲突。"""
-    key = (user_id, period)
-    # 这里取 db_module.DB_FILE 而不是 `from db import DB_FILE`：后者在本模块第一次
-    # 被 import 时就把路径定死了。进程内 DB_FILE 不变时两者等价，但测试会给每个用例
-    # 换一个临时库，按值绑定会让后台线程一直连着第一个（早已删掉的）文件，
-    # 于是 sqlite 就地建一个空库、报 "no such table: reports"。
-    conn = sqlite3.connect(db_module.DB_FILE)
-    conn.row_factory = sqlite3.Row
-    try:
-        # 切到 running，给前端"已经在跑"信号
-        now = datetime.now().isoformat(timespec="seconds")
-        conn.execute(
-            "UPDATE reports SET status = 'running', updated_at = ? "
-            "WHERE user_id = ? AND period = ?",
-            (now, user_id, period),
-        )
-        conn.commit()
+def _run_report_job(ctx) -> dict:
+    """ai_jobs runner:重新聚合(排队期间可能又记了账)→ LLM → 落库。"""
+    from services.llm import call_llm_monthly_report
 
-        from services.llm import call_llm_monthly_report
-        content = call_llm_monthly_report(insights, llm=llm)
-        # 简单失败检测：LLM 返回的"⚠️ 生成失败"开头视为 failed
-        if isinstance(content, str) and content.lstrip().startswith("⚠️"):
-            raise RuntimeError(content[:200])
-
-        finished = datetime.now().isoformat(timespec="seconds")
-        conn.execute(
-            """
-            UPDATE reports SET
-                content = ?,
-                insights_json = ?,
-                status = 'done',
-                error_message = NULL,
-                created_at = ?,
-                updated_at = ?
-            WHERE user_id = ? AND period = ?
-            """,
-            (content, json.dumps(insights, ensure_ascii=False), finished, finished,
-             user_id, period),
-        )
-        conn.commit()
-        logger.info("monthly_report done user=%s period=%s", user_id, period)
-    except Exception as e:  # noqa: BLE001
-        logger.exception("monthly_report failed user=%s period=%s", user_id, period)
-        try:
-            conn.execute(
-                "UPDATE reports SET status = 'failed', error_message = ?, "
-                "updated_at = ? WHERE user_id = ? AND period = ?",
-                (str(e)[:500], datetime.now().isoformat(timespec="seconds"),
-                 user_id, period),
-            )
-            conn.commit()
-        except sqlite3.Error:
-            pass
-    finally:
-        conn.close()
-        with _inflight_lock:
-            ev = _inflight.pop(key, None)
-        if ev is not None:
-            ev.set()
+    period = ctx.payload["period"]
+    insights = _aggregate(ctx.user_id, period)
+    content = call_llm_monthly_report(insights, llm=ctx.llm)   # 失败会抛,作业记 failed
+    _upsert_report(ctx.user_id, period, content, insights,
+                   now=datetime.now().isoformat(timespec="seconds"))
+    logger.info("monthly_report done user=%s period=%s", ctx.user_id, period)
+    return {"period": period}
 
 
-def _upsert_report(user_id: int, period: str, content: Optional[str],
-                   insights: dict, *, status: str, now: str) -> None:
+ai_jobs.register("monthly_report", _run_report_job)
+
+
+def _upsert_report(user_id: int, period: str, content: str,
+                   insights: dict, *, now: str) -> None:
     db = get_db()
     db.execute(
         """
         INSERT INTO reports (user_id, period, format, content, insights_json,
-                             status, error_message, created_at, updated_at)
-        VALUES (?, ?, 'markdown', ?, ?, ?, NULL, ?, ?)
+                             status, created_at, updated_at)
+        VALUES (?, ?, 'markdown', ?, ?, 'done', ?, ?)
         ON CONFLICT(user_id, period) DO UPDATE SET
-            content = COALESCE(excluded.content, reports.content),
+            content = excluded.content,
             insights_json = excluded.insights_json,
-            status = excluded.status,
-            error_message = NULL,
+            created_at = excluded.created_at,
             updated_at = excluded.updated_at
         """,
-        (user_id, period, content, json.dumps(insights, ensure_ascii=False),
-         status, now, now),
+        (user_id, period, content, json.dumps(insights, ensure_ascii=False), now, now),
     )
     db.commit()
-
-
-def get_report_status(user_id: int, period: str) -> dict | None:
-    """轻量查询：仅返回状态字段，不带 content/insights，避免轮询时反复传大体积。"""
-    row = get_db().execute(
-        "SELECT period, status, error_message, created_at, updated_at "
-        "FROM reports WHERE user_id = ? AND period = ?",
-        (user_id, period),
-    ).fetchone()
-    if not row:
-        return None
-    return dict(row)
 
 
 def list_reports(user_id: int) -> list[dict]:
@@ -281,28 +190,6 @@ def list_reports(user_id: int) -> list[dict]:
         (user_id,),
     ).fetchall()
     return [dict(r) for r in rows]
-
-
-def cleanup_orphan_reports() -> int:
-    """启动时把进程崩溃 / 重启遗留的 status IN ('pending','running') 行标记为 failed。
-
-    `_inflight` 字典只在内存中维护，进程一挂这些任务永远不会再有人推进；
-    DB 里的行就一直显示 pending，前端无限轮询。启动时一次性收尸。
-
-    返回被清理的行数（≥0）。
-    """
-    now = datetime.now().isoformat(timespec="seconds")
-    cur = get_db().execute(
-        "UPDATE reports SET status = 'failed', "
-        "error_message = '进程重启，请重新生成', updated_at = ? "
-        "WHERE status IN ('pending', 'running')",
-        (now,),
-    )
-    get_db().commit()
-    n = cur.rowcount or 0
-    if n:
-        logger.warning("cleanup_orphan_reports 标记 %d 条卡死任务为 failed", n)
-    return n
 
 
 def get_report(user_id: int, period: str) -> dict | None:

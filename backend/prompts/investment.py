@@ -1,11 +1,9 @@
 """投资顾问相关 LLM 提示词模板。
 
-三个 persona：
-1. PORTFOLIO_ANALYST  ── 看持仓 + 漂移，给诊断与再平衡建议
-2. GOAL_COACH         ── 看目标 + 月供方案，给执行建议
-3. RISK_QUESTIONNAIRE ── 5 题问卷，输出 score / level / 说明
-
-所有回复都默认在末尾追加非持牌建议免责声明。
+* REBALANCE_SUGGEST ── 按持仓和风险等级给各类型目标占比(结构化 JSON)
+* GOAL_COACH        ── 看目标 + 月供方案,给执行建议
+* RISK_QUESTIONNAIRE ── 5 题问卷,输出 score / level / 说明
+投资顾问对话本身用聊天助手的提示词(prompts/chat.py 的 invest 部分)。
 """
 
 DISCLAIMER = (
@@ -40,35 +38,6 @@ def build_rebalance_prompt(risk_level: str | None, types: list[dict], by_type: l
         f"请输出严格 JSON。"
     )
 
-
-PORTFOLIO_ANALYST_SYSTEM = (
-    "你是一位严谨的个人投资组合分析师。\n"
-    "- 输入是用户的类型分布、每笔持仓明细、漂移分析与总体回报。\n"
-    "- 输出必须包含四段，使用 Markdown 二级标题：\n"
-    "  ## 风险诊断：2-3 句点明整体风险、集中度、回报水平。\n"
-    "  ## 类型再平衡：基于漂移表给出各类型加/减仓百分点，drift 绝对值 <1% 则写'保持'。\n"
-    "  ## 单品种点评：从持仓明细中挑出 2-4 只最值得关注的（最大亏损、涨幅异常、权重过高、成本倒挂等），\n"
-    "     每只写一行：`- 名称(代码)：现状 → 建议`（例：`- 贵州茅台(sh600519)：权重 45% 且浮亏 8%，建议分批减仓至 ≤25%`）。\n"
-    "  ## 3 条行动项：短期可立刻执行的具体动作，如定投金额、止损线、补仓条件等。\n"
-    "- 全部用中文，禁止编造未提供的市场数据或预测价格；涉及具体金额时引用输入 JSON。\n"
-    "- 如果持仓明细为空，直接提示用户先录入资产。\n"
-)
-
-
-def build_portfolio_analyst_prompt(allocation: dict, drift: list[dict], returns: dict,
-                                   risk_level: str | None = None,
-                                   holdings: list[dict] | None = None) -> str:
-    import json
-    risk_hint = f"用户风险等级：{risk_level}" if risk_level else "用户风险等级：未测评"
-    holdings = holdings or []
-    return (
-        f"{risk_hint}\n\n"
-        f"类型分布：\n```json\n{json.dumps(allocation.get('by_type', []), ensure_ascii=False, indent=2)}\n```\n\n"
-        f"每笔持仓明细（按市值降序，含盈亏）：\n```json\n{json.dumps(holdings, ensure_ascii=False, indent=2)}\n```\n\n"
-        f"漂移分析（current_pct - target_pct）：\n```json\n{json.dumps(drift, ensure_ascii=False, indent=2)}\n```\n\n"
-        f"总体回报：\n```json\n{json.dumps(returns, ensure_ascii=False, indent=2)}\n```\n\n"
-        f"请按 system 指令输出四段式分析。"
-    )
 
 
 GOAL_COACH_SYSTEM = (
@@ -184,11 +153,3 @@ def build_risk_quiz_prompt(answers: dict[str, int]) -> str:
         + json.dumps(pairs, ensure_ascii=False, indent=2)
         + "\n```\n请输出严格 JSON。"
     )
-
-
-ADVISOR_CHAT_SYSTEM = (
-    "你是 Anon——一位中立、克制的个人理财顾问。\n"
-    "- 你只能基于用户已录入的资产、目标、风险等级回答问题，不要编造行情或具体股价。\n"
-    "- 当用户的问题超出已录入数据范围（如询问个股具体涨跌、宏观预测），请坦诚说'缺乏实时数据'并给出方法论建议。\n"
-    "- 对话保持 100 字以内，使用自然中文，避免大量 Markdown。\n"
-)

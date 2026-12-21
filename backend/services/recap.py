@@ -13,6 +13,7 @@ from datetime import datetime
 from db import get_db
 from services.llm import _call_llm
 from services.reports import _aggregate
+import config
 
 logger = logging.getLogger(__name__)
 
@@ -154,9 +155,8 @@ def _save_cache(user_id: int, period: str, highlights: dict) -> None:
 
 
 def _make_caption(h: dict, llm: dict | None) -> tuple[str, str]:
-    import os
     llm = llm or {}
-    has_key = bool(llm.get("apikey")) or bool(os.getenv("DEEPSEEK_API_KEY"))
+    has_key = bool(llm.get("apikey")) or bool(config.DEEPSEEK_API_KEY)
     if not has_key:
         return _template_caption(h), "fallback"
 
@@ -170,7 +170,7 @@ def _make_caption(h: dict, llm: dict | None) -> tuple[str, str]:
         result = _call_llm(
             messages=[{"role": "system", "content": system},
                       {"role": "user", "content": user}],
-            llm=llm, temperature=0.8, timeout=20, endpoint="recap.caption",
+            llm=llm, temperature=0.8, timeout=config.LLM_TIMEOUT_SHORT, endpoint="recap.caption",
         )
         if not result or "error" in result or "choices" not in result:
             raise RuntimeError("llm unavailable")

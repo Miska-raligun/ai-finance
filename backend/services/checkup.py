@@ -7,13 +7,12 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 from datetime import datetime
 
-from constants import LLM_TIMEOUT_LONG
 from db import get_db
 from services.llm import _call_llm
 from services.reports import _aggregate
+import config
 
 logger = logging.getLogger(__name__)
 
@@ -150,7 +149,7 @@ def compute_checkup(
     ctx = _gather(user_id, period)
     has_data = bool(ctx["spend_total"] or ctx["income_total"])
     llm = llm or {}
-    has_key = bool(llm.get("apikey")) or bool(os.getenv("DEEPSEEK_API_KEY"))
+    has_key = bool(llm.get("apikey")) or bool(config.DEEPSEEK_API_KEY)
 
     if not has_data:
         result = {
@@ -221,7 +220,7 @@ def _llm_score(ctx: dict, llm: dict) -> dict | None:
         result = _call_llm(
             messages=[{"role": "system", "content": system},
                       {"role": "user", "content": user}],
-            llm=llm, temperature=0.3, timeout=LLM_TIMEOUT_LONG, endpoint="checkup.score",
+            llm=llm, temperature=0.3, timeout=config.LLM_TIMEOUT_LONG, endpoint="checkup.score",
         )
         if not result or "error" in result or "choices" not in result:
             return None

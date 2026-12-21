@@ -5,7 +5,7 @@ import api from '@/api'
 /**
  * 聊天消息持久化 store。
  *
- * - 首次进入 ChatView 时从后端 /api/chat/history 加载历史消息
+ * - 首次进入 ChatView 时从后端 /api/chat/history?channel=ledger 加载历史消息
  * - 后续页面切换（keep-alive）直接使用内存中的消息列表
  * - 切换用户时调用 reset() 清空缓存
  */
@@ -21,7 +21,7 @@ export const useChatStore = defineStore('chat', {
       if (this._loaded) return
       this.historyLoading = true
       try {
-        const res = await api.get('/api/chat/history')
+        const res = await api.get('/api/chat/history', { params: { channel: 'ledger' } })
         if (res.data && res.data.length) {
           this.messages = res.data.map(m => ({
             sender: m.role === 'user' ? 'user' : 'assistant',

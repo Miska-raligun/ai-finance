@@ -12,11 +12,11 @@ from datetime import datetime, timedelta
 from flask import Blueprint, g, jsonify, request
 
 from auth import login_required
-from constants import LLM_TIMEOUT_LONG
 from services import ai_jobs
 from db import get_db
 from services.llm import _call_llm
 from services.llm_config import current_llm
+import config
 
 decide_bp = Blueprint("decide", __name__)
 logger = logging.getLogger(__name__)
@@ -169,8 +169,7 @@ def _advise(user_id: int, payload: dict, llm_cfg: dict | None) -> dict:
 
     # 若两边都没 key（用户自定义 + 系统默认），回退到基于规则的本地建议，
     # 避免一次必失败的 HTTP 调用。
-    import os as _os
-    has_any_key = bool(llm_cfg.get("apikey")) or bool(_os.getenv("DEEPSEEK_API_KEY"))
+    has_any_key = bool(llm_cfg.get("apikey")) or bool(config.DEEPSEEK_API_KEY)
     if not has_any_key:
         return {
             "verdict": "建议谨慎",
@@ -223,7 +222,7 @@ def _advise(user_id: int, payload: dict, llm_cfg: dict | None) -> dict:
             ],
             llm=llm_cfg,
             temperature=0.4,
-            timeout=LLM_TIMEOUT_LONG,
+            timeout=config.LLM_TIMEOUT_LONG,
             endpoint="decide.advise",
         )
         if not result:

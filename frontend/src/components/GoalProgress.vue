@@ -422,15 +422,13 @@ async function fetchAdvise() {
   if (!advise.goal) return
   advise.loading = true
   try {
-    const res = await store.askAdvisor({
-      mode: 'goal',
-      goal_id: advise.goal.id,
+    const res = await store.goalAdvice(advise.goal.id, {
       monthly_net_cashflow: advise.monthly,
       llm: userStore.llmPayload,
     })
     advise.reply = res.reply || ''
   } catch (e) {
-    ElMessage.error(e?.response?.data?.message || 'AI 分析失败')
+    ElMessage.error(e?.response?.data?.error || e?.message || 'AI 分析失败')
   } finally {
     advise.loading = false
   }

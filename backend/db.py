@@ -2,8 +2,11 @@ import os
 import sqlite3
 import logging
 from datetime import datetime
+import config
 
-DB_FILE = os.getenv('DB_FILE', 'records.db')
+# 平时为 None:每次连接时读 config.DB_FILE(和其它配置一样,运行时生效)。
+# 测试可以直接指定一个路径。
+DB_FILE: str | None = None
 logger = logging.getLogger(__name__)
 
 
@@ -27,19 +30,23 @@ def _tune_connection(conn: sqlite3.Connection) -> None:
         logger.warning("PRAGMA 调优失败(已忽略):%s", e)
 
 
+def db_path() -> str:
+    return DB_FILE or config.DB_FILE
+
+
 def get_db():
     """在 Flask 请求上下文中复用连接并自动关闭；Flask 外返回独立连接（调用方需自行关闭）"""
     try:
         from flask import g, has_app_context
         if has_app_context():
             if 'db' not in g:
-                g.db = sqlite3.connect(DB_FILE)
+                g.db = sqlite3.connect(db_path())
                 g.db.row_factory = sqlite3.Row
                 _tune_connection(g.db)
             return g.db
     except ImportError:
         pass
-    conn = sqlite3.connect(DB_FILE)
+    conn = sqlite3.connect(db_path())
     conn.row_factory = sqlite3.Row
     _tune_connection(conn)
     return conn
@@ -62,9 +69,9 @@ def init_app(app):
 
 
 def _persist_initial_admin_password(password: str) -> None:
-    """把首启随机管理员密码写入 logs/initial_admin.txt（0600）。"""
+    """把首启随机管理员密码写入 <LOG_DIR>/initial_admin.txt（0600）。"""
     try:
-        log_dir = os.path.join(os.path.dirname(__file__), "logs")
+        log_dir = config.LOG_DIR
         os.makedirs(log_dir, exist_ok=True)
         path = os.path.join(log_dir, "initial_admin.txt")
         with open(path, "w", encoding="utf-8") as f:
@@ -229,19 +236,20 @@ def init_db():
             logger.warning("已存在名为 admin 的用户，无法创建默认管理员，请手动检查权限。")
         else:
             # 安全：不再使用固定的 admin/admin。允许通过 INITIAL_ADMIN_PASSWORD
-            # 显式指定，否则随机生成 16 字节密码并写入 logs/initial_admin.txt（0600）。
-            initial_pw = os.getenv("INITIAL_ADMIN_PASSWORD", "").strip()
-            if not initial_pw:
+            # 显式指定，否则随机生成 16 字节密码并写入 <LOG_DIR>/initial_admin.txt（0600）。
+            initial_pw = config.INITIAL_ADMIN_PASSWORD.strip()
+            if initial_pw:
+                where = "初始密码为 INITIAL_ADMIN_PASSWORD 的值"
+            else:
                 initial_pw = _secrets.token_urlsafe(16)
                 _persist_initial_admin_password(initial_pw)
+                where = (f"初始密码已写入 {os.path.join(config.LOG_DIR, 'initial_admin.txt')}，"
+                         "登录后请删除该文件")
             cur.execute(
                 "INSERT INTO users (username, password, is_admin) VALUES (?, ?, 1)",
                 ("admin", generate_password_hash(initial_pw)),
             )
-            logger.warning(
-                "已创建默认管理员 admin。初始密码已写入 logs/initial_admin.txt，"
-                "请尽快登录并修改后删除该文件。"
-            )
+            logger.warning("已创建默认管理员 admin。%s，并尽快修改密码。", where)
 
 
     conn.commit()
@@ -287,33 +295,41 @@ def _backfill_encrypt_llm_keys(conn) -> None:
         logger.warning("LLM key 加密回填：升级了 %d 条历史明文记录", upgraded)
 
 
-def add_chat_message(user_id: int, role: str, content: str):
-    """Insert a chat message and keep only the latest 50 records for the user."""
+def add_chat_message(user_id: int, role: str, content: str, channel: str = "ledger"):
+    """存一条聊天消息;每个对话(channel)只保留最近 50 条。"""
     db = get_db()
     db.execute(
-        "INSERT INTO chat_history (user_id, role, content) VALUES (?, ?, ?)",
-        (user_id, role, content),
+        "INSERT INTO chat_history (user_id, role, content, channel) VALUES (?, ?, ?, ?)",
+        (user_id, role, content, channel),
     )
     db.execute(
         """
         DELETE FROM chat_history
-        WHERE user_id = ? AND id NOT IN (
-            SELECT id FROM chat_history WHERE user_id = ? ORDER BY id DESC LIMIT 50
+        WHERE user_id = ? AND channel = ? AND id NOT IN (
+            SELECT id FROM chat_history WHERE user_id = ? AND channel = ?
+            ORDER BY id DESC LIMIT 50
         )
         """,
-        (user_id, user_id),
+        (user_id, channel, user_id, channel),
     )
     db.commit()
 
 
-def get_chat_history(user_id: int):
-    """Return the chat history list for the user ordered by id."""
-    db = get_db()
-    rows = db.execute(
-        "SELECT role, content FROM chat_history WHERE user_id = ? ORDER BY id",
-        (user_id,),
+def get_chat_history(user_id: int, channel: str = "ledger", limit: int | None = None):
+    """某个对话的聊天记录,按时间正序;limit 取最近的几条。"""
+    rows = get_db().execute(
+        "SELECT role, content FROM (SELECT id, role, content FROM chat_history "
+        "WHERE user_id = ? AND channel = ? ORDER BY id DESC LIMIT ?) ORDER BY id",
+        (user_id, channel, limit if limit else -1),
     ).fetchall()
     return [dict(row) for row in rows]
+
+
+def clear_chat_history(user_id: int, channel: str) -> int:
+    cur = get_db().execute("DELETE FROM chat_history WHERE user_id = ? AND channel = ?",
+                           (user_id, channel))
+    get_db().commit()
+    return cur.rowcount
 
 
 def cleanup_empty_category(user_id: int, category: str):

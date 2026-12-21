@@ -11,7 +11,7 @@ from db import get_db
 from services.llm_config import current_llm
 from services.recap import compute_recap
 from services.reports import (
-    generate_monthly_report, get_report, get_report_status, list_reports,
+    generate_monthly_report, get_report, list_reports,
 )
 
 reports_bp = Blueprint("reports", __name__)
@@ -45,19 +45,6 @@ def api_recap():
         return jsonify({"error": "month 格式应为 YYYY-MM"}), 400
     force = str(request.args.get("force") or "").lower() in {"1", "true", "yes", "on"}
     return jsonify(compute_recap(g.user_id, period, llm=current_llm(), force=force))
-
-
-@reports_bp.route("/api/reports/<period>/status", methods=["GET"])
-@login_required
-def api_report_status(period: str):
-    """异步生成的轻量轮询端点：只返回 status / error_message。"""
-    period = period.strip()
-    if not is_month(period):
-        return jsonify({"error": "period 格式应为 YYYY-MM"}), 400
-    info = get_report_status(g.user_id, period)
-    if not info:
-        return jsonify({"error": "报告不存在"}), 404
-    return jsonify(info)
 
 
 @reports_bp.route("/api/reports/<period>", methods=["GET"])
