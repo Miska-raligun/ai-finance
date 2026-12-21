@@ -624,7 +624,6 @@ def test_spots_migrate_into_stops(app, auth_client):
     这里直接写一条老结构进库再跑迁移——迁移本身是一次性的,
     但它的合并规则(不丢坐标、不丢照片、不重复)值得守住。
     """
-    import json
     from db import get_db
     from services.trip_detail import merge_spots_into_stops
 

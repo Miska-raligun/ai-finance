@@ -105,7 +105,6 @@ def test_gemini_blocked_response_returns_error():
 def test_dispatch_uses_correct_provider(monkeypatch):
     """services/llm._call_llm 把 provider 字段正确路由到对应 provider。"""
     monkeypatch.setenv("SECRET_KEY", "x" * 64)
-    from services.llm_providers import resolve
 
     seen = {}
 

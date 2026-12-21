@@ -633,7 +633,7 @@ def _stub_spots(monkeypatch, items=None, fail_days=()):
 
 def test_fill_spots_only_fills_empty_ones(app, auth_client, monkeypatch):
     """核心约束:已经写过的介绍一个字都不能动。"""
-    calls = _stub_spots(monkeypatch)
+    _stub_spots(monkeypatch)
     tid = _trip_with_bare_stops(auth_client)
     job_id = auth_client.post(f"/api/trips/{tid}/ai/spots", json={}).get_json()["job_id"]
     job = _wait(auth_client, job_id)

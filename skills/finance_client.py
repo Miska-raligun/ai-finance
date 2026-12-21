@@ -21,6 +21,8 @@ Python:
     FINANCE_PASSWORD  Web 账号密码
 """
 
+from __future__ import annotations
+
 import asyncio
 import json
 import os
@@ -109,8 +111,14 @@ def main(argv: list[str]) -> int:
     return 0
 
 
+try:
+    _Group = BaseExceptionGroup
+except NameError:          # Python 3.10 及以下没有
+    _Group = ()
+
+
 def _root_cause(e: BaseException) -> BaseException:
-    while isinstance(e, BaseExceptionGroup) and e.exceptions:
+    while isinstance(e, _Group) and e.exceptions:
         e = e.exceptions[0]
     return e
 

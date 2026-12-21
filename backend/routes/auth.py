@@ -1,11 +1,9 @@
 """认证相关路由：验证码、注册、登录、登出、用户信息、LLM配置"""
-import base64
 from flask import Blueprint, request, jsonify, g, session
 from werkzeug.security import generate_password_hash, check_password_hash
 from db import get_db
 from auth import (
-    CAPTCHA_AVAILABLE, login_required, admin_required,
-    generate_captcha, validate_captcha,
+    CAPTCHA_AVAILABLE, login_required, generate_captcha, validate_captcha,
     login_allowed, record_failure, clear_attempts,
 )
 

@@ -17,3 +17,5 @@
 /frontend/dist/
 /frontend/dist.new/
 /frontend/dist.old/
+.ruff_cache/
+.pytest_cache/

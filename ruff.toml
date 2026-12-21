@@ -1,0 +1,5 @@
+# 只开 pyflakes 这一类规则(没用到的 import、未定义的名字、重复定义),CI 会检查。
+target-version = "py310"   # 和 README 写的最低版本一致
+
+[lint]
+select = ["F"]

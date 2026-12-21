@@ -13,7 +13,6 @@ logger = logging.getLogger(__name__)
 
 try:
     from flask_limiter import Limiter
-    from flask_limiter.util import get_remote_address
     _AVAILABLE = True
 except ImportError:
     Limiter = None  # type: ignore

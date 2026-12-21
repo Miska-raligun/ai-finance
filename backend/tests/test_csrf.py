@@ -2,7 +2,6 @@
 
 同时验证响应头镜像 token 的能力——前端不必依赖 vite proxy 透传 Set-Cookie。
 """
-import os
 import pytest
 
 

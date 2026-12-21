@@ -19,7 +19,6 @@ def test_tip_endpoint_requires_login(client):
 def test_tip_endpoint_falls_back_on_llm_failure(auth_client, monkeypatch):
     """LLM 调用抛异常时仍 200 + source=fallback。"""
     from services.llm_config import save_llm_config
-    from flask import g
     with auth_client.application.app_context():
         with auth_client.session_transaction() as s:
             uid = s["user_id"]

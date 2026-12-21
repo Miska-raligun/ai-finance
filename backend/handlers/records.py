@@ -1,4 +1,4 @@
-"""支出记录相关 handler：add_record / search_records / delete_record / category_sum。"""
+"""支出记录落库:add_record(聊天确认卡片入账、MCP 记账都走这里)。"""
 from __future__ import annotations
 
 from typing import Any

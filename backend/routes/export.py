@@ -5,7 +5,7 @@ import csv
 import io
 import json
 
-from flask import Blueprint, Response, abort, g, jsonify, request, stream_with_context
+from flask import Blueprint, Response, abort, g, request, stream_with_context
 
 from auth import login_required
 from validators import is_month

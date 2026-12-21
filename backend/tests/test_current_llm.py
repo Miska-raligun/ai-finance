@@ -1,8 +1,7 @@
-"""current_llm 的系统默认语义:无用户 key 时 url/model 走 constants.py,
+"""current_llm 的系统默认语义:无用户 key 时 url/model 走 config.py,
 不被 llm_config 表里残留的旧 url/model 覆盖;有用户 key 时尊重其配置。"""
 from __future__ import annotations
 
-import pytest
 
 from services.llm_config import current_llm, save_llm_config
 import config
@@ -15,7 +14,7 @@ def _uid(app):
 
 
 def test_no_row_uses_constants(app, auth_client):
-    """没有 llm_config 行 → 系统默认 = constants.py。"""
+    """没有 llm_config 行 → 系统默认 = config.py。"""
     uid = _uid(app)
     with app.app_context():
         from flask import g
@@ -26,8 +25,8 @@ def test_no_row_uses_constants(app, auth_client):
 
 
 def test_stale_row_without_key_does_not_override_constants(app, auth_client):
-    """关键场景:表里残留旧 model(V3)但用户没自己的 key → 仍走 constants.py,
-    不被旧 model 盖过。这正是「改了 constants.py 不生效」的根因。"""
+    """关键场景:表里残留旧 model(V3)但用户没自己的 key → 仍走 config.py,
+    不被旧 model 盖过。这正是「改了 config.py 不生效」的根因。"""
     uid = _uid(app)
     with app.app_context():
         from flask import g
@@ -42,7 +41,7 @@ def test_stale_row_without_key_does_not_override_constants(app, auth_client):
 
 
 def test_user_key_respected(app, auth_client):
-    """用户配了自己的 key + 模型 → 尊重其选择,不套 constants.py。"""
+    """用户配了自己的 key + 模型 → 尊重其选择,不套 config.py。"""
     uid = _uid(app)
     with app.app_context():
         from flask import g

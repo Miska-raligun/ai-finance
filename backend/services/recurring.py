@@ -14,7 +14,6 @@ from __future__ import annotations
 import calendar
 import logging
 from datetime import date as _date
-from typing import Any
 
 from constants import PARAM_AMOUNT, PARAM_CATEGORY, PARAM_DATE, PARAM_NOTE
 from db import get_db

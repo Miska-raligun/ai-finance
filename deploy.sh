@@ -79,6 +79,7 @@ cfg() {
 step "检查环境"
 command -v git >/dev/null || die "没有 git"
 command -v python3 >/dev/null || die "没有 python3"
+python3 -c 'import sys; sys.exit(sys.version_info < (3, 10))' || die "Python 版本是 $(python3 --version),需要 3.10 以上"
 command -v node >/dev/null && command -v npm >/dev/null \
   || die "没有 Node.js。前端在服务器上构建,需要 Node 18 以上,装好后重新运行。"
 NODE_MAJOR="$(node -p 'process.versions.node.split(".")[0]')"

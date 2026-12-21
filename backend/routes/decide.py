@@ -205,10 +205,10 @@ def _advise(user_id: int, payload: dict, llm_cfg: dict | None) -> dict:
         + (f"，本月预算总额 ¥{ctx['budget_total']:.0f}，剩 ¥{ctx['budget_left']:.0f}\n"
            if ctx["budget_left"] is not None else "\n")
         + f"- 近 30 天净流入 ¥{ctx['net_30d']:.0f}（收 ¥{ctx['income_30d']:.0f} / 支 ¥{ctx['spend_30d']:.0f}）\n"
-        + (f"- 近 3 月支出 Top: " +
+        + ("- 近 3 月支出 Top: " +
            "、".join(f"{x['category']}¥{x['total']:.0f}" for x in ctx["spend_by_category_3m"][:5])
            + "\n" if ctx["spend_by_category_3m"] else "")
-        + (f"- 在攒：" + "、".join(
+        + ("- 在攒：" + "、".join(
             f"{g_['name']}(已存{g_['saved']:.0f}/{g_['target']:.0f})"
             for g_ in ctx["goals"]) + "\n" if ctx["goals"] else "")
     )

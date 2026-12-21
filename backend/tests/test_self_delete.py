@@ -13,10 +13,9 @@ def test_wrong_confirm_phrase_rejected(auth_client):
 
 
 def test_self_delete_purges_user_data(auth_client, app):
-    from db import get_db, get_db
+    from db import get_db
     # 注入一些数据
     with app.app_context():
-        from flask import g
         with auth_client.session_transaction() as s:
             uid = s["user_id"]
         db = get_db()

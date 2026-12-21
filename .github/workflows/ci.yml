@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "claude/**"]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: 后端测试 (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.12"]   # README 写的最低版本 + 较新的版本
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - run: pip install -r requirements-dev.txt ruff
+      - name: 检查代码(没用到的 import、未定义的名字)
+        run: ruff check . ../skills ../scripts
+      - name: 测试
+        run: python -m pytest -q -p no:cacheprovider
+
+  frontend:
+    name: 前端构建
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+
+  deploy:
+    name: 部署脚本(全新安装 + 再次更新)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: shellcheck
+        run: shellcheck -S warning deploy.sh dev.sh
+      - name: 模拟一台新服务器部署
+        run: |
+          git config --global user.email ci@example.invalid
+          git config --global user.name ci
+          git clone -q --bare . /tmp/origin.git
+          git -C /tmp/origin.git branch -f main "$GITHUB_SHA"
+          git clone -q -b main /tmp/origin.git /tmp/server
+          cd /tmp/server
+          ./deploy.sh                      # 全新安装:建虚拟环境、生成 .env、构建前端
+          test -f frontend/dist/index.html
+          grep -q '^SECRET_KEY=.\{64\}$' backend/.env
+          # 再发一个版本:只改前端,检查更新、旧文件保留
+          (cd /tmp && git clone -q -b main /tmp/origin.git next && cd next \
+            && sed -i 's/智能记账助手/智能记账助手(新版)/' frontend/src/views/ChatView.vue \
+            && git commit -qam "ci: next" && git push -q origin main)
+          ./deploy.sh | tee /tmp/second.log
+          grep -q "保留了 [1-9]" /tmp/second.log
+          test "$(git rev-parse HEAD)" = "$(git -C /tmp/origin.git rev-parse main)"
+          # 回滚到上一版
+          ./deploy.sh --ref "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"

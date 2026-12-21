@@ -87,6 +87,5 @@ def test_budget_history_is_read_only(app):
 def test_skill_doc_lists_current_tools():
     """skills/ai-finance.md 的工具参考是生成的;改了工具忘了重新生成,这里会红。
     修法:cd backend && python tools.py --write-docs"""
-    import tools
     doc = tools.SKILL_DOC.read_text(encoding="utf-8")
     assert tools.render_doc(doc) == doc

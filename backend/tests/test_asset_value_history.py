@@ -1,5 +1,4 @@
 """资产市值历史快照：refresh 时写入 + history 端点查询。"""
-import sqlite3
 from datetime import datetime
 
 
@@ -111,8 +110,6 @@ def test_history_endpoint_returns_points(auth_client, app):
 
 def test_history_endpoint_404_for_others_asset(auth_client, app):
     """不能拉别人的资产历史。"""
-    with auth_client.session_transaction() as s:
-        uid = s["user_id"]
     with app.app_context():
         from db import get_db
         db = get_db()

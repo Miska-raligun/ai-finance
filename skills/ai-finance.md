@@ -193,7 +193,7 @@ Use `skills/finance_client.py`. It connects to the remote server over HTTP — n
 pip install mcp
 
 # Set these three env vars — server IP, your web account credentials
-export FINANCE_MCP_URL=http://<服务器IP>:5001/mcp/sse
+export FINANCE_MCP_URL=http://<服务器IP>:5001/mcp
 export FINANCE_USERNAME=your_username
 export FINANCE_PASSWORD=your_password
 ```
@@ -220,7 +220,7 @@ python finance_client.py query_ledger_sql --json '{"sql": "SELECT category, SUM(
 
 ```python
 import os
-os.environ["FINANCE_MCP_URL"] = "http://<服务器IP>:5001/mcp/sse"
+os.environ["FINANCE_MCP_URL"] = "http://<服务器IP>:5001/mcp"
 os.environ["FINANCE_USERNAME"] = "your_username"
 os.environ["FINANCE_PASSWORD"] = "your_password"
 

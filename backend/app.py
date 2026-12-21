@@ -129,8 +129,6 @@ for bp in [auth_bp, chat_bp, records_bp, income_bp,
            travel_ai_bp, ai_jobs_bp]:
     app.register_blueprint(bp)
 
-# 启动时一次性收尸：进程崩溃 / 重启会让 reports 表里 pending/running 行永远卡死
-# （_inflight 字典仅内存），前端无限轮询。这里标记为 failed 让用户能重新发起。
 with app.app_context():
     try:
         # 旧版本存下的大图就地缩成显示尺寸;已经合格的只读个文件头,很快

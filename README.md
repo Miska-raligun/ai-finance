@@ -19,6 +19,8 @@ AI Finance 是一个支持自然语言记账的个人财务助手，提供 Web �
 - 软删除：误删记录可在管理端恢复
 
 ### AI 助手 Anon
+- **会自己查账的聊天助手**：记账聊天和投资顾问是同一个 Anon。一句话里的多笔会分别记下；问"本月花了多少""那上个月呢"会先查账再回答，追问接得上；删除、改预算这类操作会先查到是哪一条、跟你确认后再做。记账、登记资产这类写入先出**确认卡片**，点确认才入账
+- 兼容 OpenAI 兼容服务、Anthropic、Gemini 三家的工具调用；回复在后台生成、逐字显示，关掉页面也会写完并存进聊天记录
 - **💭 买之前问一下（决策助手）**：输入"想买什么 + 价格 + 分类"，结合你近 3 月真实支出、本月预算余量、储蓄目标进度，Anon 给出"建议买 / 等等 / 更便宜替代 / 放弃"的个性化判断
 - **🩺 财务体检**：基于真实数据由 AI 打 0-100 健康分，分储蓄率 / 预算执行 / 投资情况 / 消费结构四维拆解 + 趋势折线
 - **✨ 本月回顾卡片**：动森风可视化卡，AI 写俏皮回顾文案，一键导出 PNG 分享
@@ -39,9 +41,9 @@ AI Finance 是一个支持自然语言记账的个人财务助手，提供 Web �
 - **🎨 主题系统**：默认动森暖色 + 四季 / 暗色等多套配色，可手动切或按月自动跟季节
 - **动森风视觉**：原创小动物头像（兔/柴犬/猫头鹰/河狸/狐狸）、波浪/椰子树等装饰素材，配有机圆角、3D 阴影
 - LLM API Key 加密存储（Fernet）、CSRF 双重提交保护、LLM-WAF 频率限制 + 安全模式、CSP / HSTS / X-Frame-Options 等响应头加固
-- **每日 token 配额**：可在 `.env` 设 `LLM_DAILY_TOKEN_LIMIT` 限制单用户每日 LLM 用量，并发预占用 SQLite IMMEDIATE 事务防越线
+- **每日 token 配额**：默认每个用户每天 20 万 token（`LLM_DAILY_TOKEN_LIMIT`，`0` 为不限），并发预占用 SQLite IMMEDIATE 事务防越线
 - 管理端 `llm_usage` 看板：各端点延迟 P95 / 失败率 / token 消耗一目了然
-- MCP Server（SSE 传输，Bearer 鉴权，供 AI Agent 直接调用）
+- MCP Server（Streamable HTTP，Bearer 鉴权，供 AI Agent 直接调用；工具和 App 内的助手是同一套）
 - 速率限制、图片大小校验、请求追踪 ID 等基础安全
 - 管理员用户管理 + 自助账号注销（GDPR 删除）
 
@@ -49,141 +51,139 @@ AI Finance 是一个支持自然语言记账的个人财务助手，提供 Web �
 
 ```
 backend/
-  app.py             # REST API 主入口（注册 CSRF / WAF / 限流 / 蓝图）
-  mcp_server.py      # MCP Server（FastMCP + uvicorn）
-  csrf.py            # CSRF 双重提交防护
-  crypto.py          # LLM apikey 加密 / 解密（Fernet）
-  llm_security_middleware.py  # LLM-WAF：白名单 + 频率限制
-  handlers/          # LLM 工具调用落地（records / income / budgets / categories / analysis / investment）
-  routes/            # chat / decide / checkup / reports / stats / investment / recurring / receipts / health / admin ...
+  config.py          # 全部配置项(名字、默认值、说明)都在这一个文件;值写在 backend/.env
+  app.py             # REST API 主入口(注册 CSRF / 安全中间件 / 限流 / 蓝图)
+  mcp_server.py      # MCP Server(FastMCP),工具来自 tool_registry
+  tool_registry.py   # 助手工具注册表:每个工具只定义一次,App 里的助手和 MCP 共用
+  handlers/          # 工具实现(ledger_tools / invest_tools)和记账落库
+  llm_security_middleware.py  # 安全中间件:频率 / 扫描封禁 + 可选的 AI 判定
+  routes/            # chat / decide / checkup / reports / stats / investment / travel / health ...
   services/
+    agent.py         # 多轮工具调用循环(和具体哪家模型无关)
+    assistant.py     # Anon 聊天:上下文、确认卡片、后台作业
+    ai_jobs.py       # 所有耗时 AI 任务的统一后台作业(聊天、图片、月报、体检、行程……)
     llm.py           # 统一 LLM 调用入口 + 配额预占
     llm_providers/   # openai_compat / anthropic / gemini 三家协议适配
-    llm_config.py    # llm_config 表读写 + persona 过滤
-    quotes.py        # 股票 / 基金行情抓取 + 缓存
-    portfolio.py     # 持仓诊断、再平衡、目标方案
-    reports.py       # 月度报告异步生成 + 孤儿任务清理
-    recap.py         # 本月回顾卡亮点 + AI 文案
-    checkup.py       # 财务体检评分（LLM + 本地规则兜底）
-    recurring.py     # 定期账单展开
-    asset_history.py # 资产市值快照
-    anomaly.py       # 异常消费检测
-  migrations/        # 按文件名顺序执行的 SQL 迁移（已到 0014）
-  prompts/           # 各场景 LLM prompt 模板
-  .env.example
-frontend/
-  src/views/         # Home / Chat / Ledger / Investment / Reports / Admin / Login
-  src/components/    # DecisionHelper / FinancialCheckup / RecapCard / MonthlyReport / IslandProgress /
-                     # SpendCalendar / IncomeSankey / RecurringRules / ThemePicker / RecordTable / AssetTable ...
-  src/stores/        # Pinia stores（user / chat / reports / investment / checkup）
-  src/styles/        # animal-theme / themes（四季 + 暗色）
-  src/assets/decor/  # 动森风装饰素材（动物头像 / 波浪 / 椰子树 / 纹理）
-  src/echarts-theme.js  # ECharts 'animal' 主题
-scripts/
-  backup_db.sh       # SQLite 备份（deploy.sh 启动前自动调）
-  run_recurring.py   # 定期账单 + 资产历史清理 cron（加锁防重叠）
-skills/ai-finance.md # Agent Skill 文件
-deploy.sh / deploy.ps1  # 一键启动脚本（含启动后 /api/heartbeat 健康检查）
+    ocr.py           # 图片识别(MiniMax MCP)
+    ...
+  prompts/           # 各场景提示词(chat.py 是 Anon 的分段系统提示词)
+  migrations/        # 按文件名顺序执行的迁移,服务启动时自动执行
+  tools/
+    backup_db.py     # 数据库备份(部署时自动跑,也可以放 cron)
+    eval_chat.py     # 用真实模型跑一组典型对话,改提示词 / 换模型前后对比
+frontend/            # Vue 3 + Vite + Element Plus
+scripts/run_recurring.py   # 定期账单 + 资产历史清理 cron
+skills/              # 给外部 Agent 用的说明(工具参考由代码生成)和命令行客户端
+deploy.sh            # 服务器一键部署 / 更新 / 回滚
+dev.sh / dev.ps1     # 本地开发:一键启动全部服务
+.github/workflows/ci.yml   # CI:后端测试 + 代码检查、前端构建、部署脚本演练
 ```
 
-## 快速开始
+## 配置
 
-### 环境要求
-
-- Python >= 3.10
-- Node.js >= 18
-
-### 1. 配置环境变量
+所有配置项都在 `backend/config.py` 里声明(名字、类型、默认值、说明)。**要改值写到 `backend/.env`,不要改代码文件**:服务器上改代码会让下次更新冲突。
 
 ```bash
-cp backend/.env.example backend/.env
+cd backend
+python config.py --init-env    # 第一次:生成 .env(SECRET_KEY 随机生成),再填 DEEPSEEK_API_KEY
+python config.py               # 查看当前生效的全部配置(密钥只显示是否已设置)
 ```
 
-编辑 `backend/.env`，关键变量：
+只有两项必填:`SECRET_KEY`(生成 .env 时已自动填好)和 `DEEPSEEK_API_KEY`(系统默认模型的 key;不填的话,用户可以在 App 里配置自己的模型)。其余常用项:
 
-| 变量 | 必填 | 说明 |
+| 配置项 | 默认 | 说明 |
 |---|---|---|
-| `SECRET_KEY` | ✅ | Flask Session 密钥，强烈建议 `openssl rand -hex 32` |
-| `DEEPSEEK_API_KEY` |  | 系统默认 LLM 的 key（用户没在 UI 自配时兜底使用） |
-| `LLM_SECRET_SALT` |  | 用户级 LLM key 加密派生盐，首次启用后不可修改 |
-| `LLM_DAILY_TOKEN_LIMIT` |  | 单用户每日 LLM token 配额，`0` 表示不限 |
-| `CSRF_ENABLED` |  | CSRF 校验开关，生产保持 `1` |
-| `ALLOWED_ORIGINS` |  | 允许携带 cookie 的跨域来源，逗号分隔 |
-| `SESSION_COOKIE_SECURE` |  | 反代上 HTTPS 时设 `1` |
-| `REPORT_WORKERS` |  | 月度报告异步生成 worker 数，默认 `2` |
-| `MCP_PORT` |  | MCP 监听端口（默认 `5001`） |
-| `MINIMAX_API_KEY` |  | 图片识别走 MiniMax MCP 时填 |
-
-> **无需配置独立 API Key**：MCP Server 直接使用 Web 账号的用户名和密码进行鉴权，注册好账号即可接入。
+| `DEFAULT_LLM_PROVIDER` / `DEFAULT_LLM_URL` / `DEFAULT_LLM_MODEL` | openai / SiliconFlow / DeepSeek-V4-Pro | 系统默认模型 |
+| `LLM_TIMEOUT_LONG` | 300 | 生成类调用的超时(秒) |
+| `LLM_DAILY_TOKEN_LIMIT` | 200000 | 每个用户每天的 token 上限,`0` 不限 |
+| `AI_JOB_WORKERS` | 4 | 后台 AI 任务并发数 |
+| `SESSION_COOKIE_SECURE` | 0 | 站点走 HTTPS 时设 `1` |
+| `WAF_*` | — | 安全中间件:白名单、频率、封禁时长、AI 判定用的模型 |
+| `DEPLOY_BRANCH` / `DEPLOY_SERVICES` | main / 三个 systemd 服务 | 部署脚本用 |
+| `PIP_INDEX_URL` / `NPM_REGISTRY` | 官方源 | 服务器访问官方源慢时填镜像 |
 
 ### LLM 厂商配置
 
-后端原生支持三种 provider，登录后在 **⚙ LLM 配置** 弹窗里选 provider + 填 URL/Key/Model：
+后端原生支持三种 provider,登录后在 **⚙ LLM 配置** 弹窗里选 provider + 填 URL/Key/Model:
 
-| Provider | URL 示例 | Model 示例 | 备注 |
-|---|---|---|---|
-| `openai`（OpenAI 兼容） | `https://api.siliconflow.cn/v1/chat/completions` | `Pro/deepseek-ai/DeepSeek-V3` | 完整 `/chat/completions` 路径；适配 DeepSeek / SiliconFlow / Qwen / Kimi / 智谱 / Ollama 等 |
-| `anthropic` | `https://api.anthropic.com` | `claude-sonnet-4-5` | 走 Claude Messages API，URL 写到 host 即可，自动补 `/v1/messages` |
-| `gemini` | `https://generativelanguage.googleapis.com` | `gemini-2.5-flash` | API Key 自动注入 query 参数 |
+| Provider | URL 示例 | 备注 |
+|---|---|---|
+| `openai`(OpenAI 兼容) | `https://api.siliconflow.cn/v1/chat/completions` | 完整 `/chat/completions` 路径;适配 DeepSeek / SiliconFlow / Qwen / Kimi / 智谱 / Ollama 等 |
+| `anthropic` | `https://api.anthropic.com` | Claude Messages API,自动补 `/v1/messages` |
+| `gemini` | `https://generativelanguage.googleapis.com` | API Key 自动注入 query 参数 |
 
-不在 UI 配置时回退到 `.env` 的 `DEEPSEEK_API_KEY` + `DEFAULT_LLM_URL`/`DEFAULT_LLM_MODEL`（见 `backend/constants.py`）。
-所有 AI 路径（决策助手 / 体检 / 回顾 / 月报）在无 key / 调用失败时都有本地规则兜底，不会全黑。
+不在 UI 配置时用 `.env` 的 `DEEPSEEK_API_KEY` + `DEFAULT_LLM_*`。聊天助手需要模型支持工具调用(上面三家的主流模型都支持)。
 
-### 2. 启动服务
+## 服务器部署
 
-#### Linux / macOS
+环境:Linux + systemd,Python ≥ 3.10,Node.js ≥ 18(前端在服务器上构建),前面一层 Nginx。
 
 ```bash
-chmod +x deploy.sh
-./deploy.sh
+git clone <仓库地址> ai-finance && cd ai-finance
+sudo ./deploy.sh          # 第一次:建虚拟环境、装依赖、生成 backend/.env、构建前端
+                          # 之后每次更新也是这一条
 ```
 
-#### Windows（PowerShell）
+`deploy.sh` 依次:检查环境 → 拉取 `DEPLOY_BRANCH`(默认 `main`)→ 装依赖 → 备份数据库 → 构建前端并整体替换(旧版本的静态文件保留 14 天,部署时开着的页面不会缺样式)→ 重启 `DEPLOY_SERVICES` 里的 systemd 服务 → 检查 `/api/heartbeat`。数据库迁移在服务启动时自动执行。
 
-```powershell
-Set-ExecutionPolicy -Scope Process Bypass
-./deploy.ps1
+- **回滚**:`sudo ./deploy.sh --ref <提交>`(每次部署结束都会打印上一版的提交号和数据库备份位置)
+- **服务器上改过代码文件**:脚本会停下、什么都不动,并把改动另存成 patch;把配置搬到 `.env` 后用 `--force` 重跑(改动会 `git stash` 起来)
+- **定时备份**:`crontab -e` 加一行 `17 3 * * * cd <仓库>/backend && venv/bin/python tools/backup_db.py`
+
+Nginx 关键配置(按你的路径和端口改):
+
+```nginx
+root <仓库>/frontend/dist;
+location /assets/ { try_files $uri =404; add_header Cache-Control "public, max-age=31536000, immutable"; }
+location = /index.html { add_header Cache-Control "no-cache"; }
+location / { try_files $uri /index.html; }
+location /api/ {
+    proxy_pass http://127.0.0.1:5000;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_read_timeout 300s;
+}
 ```
 
-启动成功后将看到：
+`/assets/` 找不到文件一定要返回 404:否则 CDN 可能把首页 HTML 当成样式文件缓存下来,页面框架全乱。
 
+## 本地开发
+
+```bash
+./dev.sh                  # Linux / macOS:装依赖,启动后端 5000、MCP 5001/5002、前端 5173
+./dev.ps1                 # Windows(PowerShell,先 Set-ExecutionPolicy -Scope Process Bypass)
 ```
-==========================================
-  Frontend : http://localhost:5173
-  Backend  : http://localhost:5000
-  MCP SSE  : http://localhost:5001/mcp/sse
-==========================================
+
+浏览器打开 http://localhost:5173。**首次启动**会自动创建管理员 `admin`,初始密码随机生成并写入 `backend/logs/initial_admin.txt`(或用 `INITIAL_ADMIN_PASSWORD` 指定),登录后请改密并删除该文件。
+
+```bash
+cd backend
+pip install -r requirements-dev.txt
+python -m pytest -q                      # 后端测试(CI 里还会跑 ruff 检查和前端构建)
+python tools/eval_chat.py                # 用真实模型跑典型对话(需要 .env 里的 key)
+python tools.py --write-docs             # 改了工具之后,重新生成 skills/ai-finance.md 的工具参考
 ```
-
-按 `Ctrl+C` 停止所有服务。
-
-### 3. 登录前端
-
-浏览器访问 [http://localhost:5173](http://localhost:5173)。
-
-**首次启动**会自动创建管理员账号 `admin`，**初始密码随机生成**并写入 `backend/logs/initial_admin.txt`，登录后请尽快改密并删除该文件。
 
 ---
 
 ## 远程 MCP 接入
 
-MCP Server 使用 **SSE 传输**，供运行在**其他设备**上的 AI Agent 远程调用记账功能。Agent 无需关心服务器内部实现，只需知道三样东西：**服务器 IP**、**用户名**、**密码**。
+MCP Server 使用 **Streamable HTTP 传输**,供运行在**其他设备**上的 AI Agent 远程调用记账功能。只需要:**服务器地址**、**用户名**、**密码**(就是 Web 前端的账号,数据按账号隔离)。
 
-- **SSE 端点**：`http://<服务器IP>:5001/mcp/sse`
-- **鉴权方式**：HTTP Header `Authorization: Bearer <用户名>:<密码>`（即 Web 前端的注册账号）
+- **地址**:`http://<服务器IP>:5001/mcp`
+- **鉴权**:HTTP Header `Authorization: Bearer <用户名>:<密码>`
 
-> 确保服务器防火墙已放行 **5001** 端口。
+> 确保服务器防火墙已放行 **5001** 端口。经公网访问时建议放在 HTTPS 反向代理后面。
 
-### Claude Code（远程 Agent）
+### Claude Code
 
-在**你自己电脑**的 `~/.claude.json` 中添加 MCP Server 配置：
+在**你自己电脑**的 `~/.claude.json` 中添加:
 
 ```json
 {
   "mcpServers": {
     "ai-finance": {
-      "type": "sse",
-      "url": "http://<服务器IP>:5001/mcp/sse",
+      "type": "http",
+      "url": "http://<服务器IP>:5001/mcp",
       "headers": {
         "Authorization": "Bearer 你的用户名:你的密码"
       }
@@ -192,48 +192,15 @@ MCP Server 使用 **SSE 传输**，供运行在**其他设备**上的 AI Agent �
 }
 ```
 
-重启 Claude Code 后即可直接调用记账工具。每个用户填入自己的凭据，数据天然隔离。
+### 其他 MCP 客户端 / 不支持 MCP 的 Agent
 
-### 其他 MCP 客户端
+支持 Streamable HTTP 的客户端按同样方式配置。不支持 MCP 的 Agent 可以用 `skills/finance_client.py`(命令行或 Python import,工具清单从服务器实时读取)。
 
-任何支持 SSE 传输的 MCP 客户端均可按相同方式配置，`Authorization` Header 格式固定为 `Bearer 用户名:密码`。
+### 工具列表
 
-### Agent Skill（Claude Code）
+全部工具和参数见 [`skills/ai-finance.md`](skills/ai-finance.md),那一段由代码生成,和服务器实际提供的一致。把它复制到 `~/.claude/skills/ai-finance.md`,在 Claude Code 里执行 `/ai-finance` 即可让 Agent 了解调用规范。
 
-将 `skills/ai-finance.md` 复制到你自己电脑的 `~/.claude/skills/ai-finance.md`，在对话中执行 `/ai-finance` 即可让 Agent 了解所有可用工具及调用规范。
-
-详细工具参数说明见 `skills/ai-finance.md`。
-
----
-
-## MCP 工具列表
-
-### 记账
-| 工具 | 说明 |
-|---|---|
-| `add_record` | 记录一笔支出 |
-| `add_income` | 记录一笔收入 |
-| `query_records` | 查询支出明细（支持按分类、月份、日期范围筛选） |
-| `query_income` | 查询收入记录 |
-| `category_sum` | 统计支出总额 |
-| `budget_remain` | 查询预算剩余 |
-| `set_budget` | 设置或更新月预算 |
-| `analyze_spend` | 生成月度消费/收入排行分析 |
-| `list_categories` | 获取所有分类列表 |
-
-### 投资理财
-| 工具 | 说明 |
-|---|---|
-| `add_asset` | 新增资产（同一用户下名称唯一，重复会拒绝） |
-| `update_asset_value` | 按名称更新资产当前市值（手动场景） |
-| `update_asset` | 按 ID 更新资产任意字段（名称 / 代码 / 持仓 / 成本 / 备注） |
-| `delete_asset` | 按 ID 删除资产（连带交易流水） |
-| `add_goal` | 新增理财目标（支持 priority 1~5） |
-| `portfolio_summary` | 查看持仓总览、分布、盈亏 Top3 |
-| `refresh_portfolio_prices` | 强制刷新股票/基金行情（忽略 10 分钟缓存） |
-| `quote_symbol` | 按代码查询最新行情（不持久化，纯查询） |
-
-详细参数说明见 `skills/ai-finance.md`。
+注意:通过 MCP 调用的写操作(记账、删除、改预算、改持仓)**直接生效**,不像 App 里那样先出确认卡片。
 
 ---
 

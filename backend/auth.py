@@ -6,7 +6,7 @@ import random
 from functools import wraps
 from collections import defaultdict
 from io import BytesIO
-from flask import abort, request, jsonify, g, session
+from flask import abort, g, session
 
 logger = logging.getLogger(__name__)
 

@@ -22,7 +22,6 @@ def _seed_minimum_record(app, uid, period="2025-04"):
 @pytest.fixture
 def patched_llm(monkeypatch):
     """把 call_llm_monthly_report 替换为快速返回，避免真打外部 LLM。"""
-    import services.reports as reports_mod
 
     def _fake(insights, llm=None):
         time.sleep(0.05)
@@ -36,9 +35,6 @@ def patched_llm(monkeypatch):
 
 def test_generate_no_data_returns_done_immediately(auth_client, app):
     """该月无任何数据时直接落库为 done，不走 LLM 也不需要轮询。"""
-    with auth_client.session_transaction() as s:
-        uid = s["user_id"]
-
     r = auth_client.post("/api/reports/generate?month=2099-12", json={})
     assert r.status_code == 200
     body = r.get_json()

@@ -51,9 +51,15 @@ async def _recognize_async(image_b64: str, mime_type: str, prompt: str) -> str:
             return result.content[0].text
 
 
+try:
+    _Group = BaseExceptionGroup
+except NameError:          # Python 3.10 没有;anyio 那时用自己的 ExceptionGroup
+    _Group = ()
+
+
 def _explain(e: BaseException) -> str:
     """把底层异常翻译成能看懂的原因。anyio 常把真实异常包在 ExceptionGroup 里。"""
-    while isinstance(e, BaseExceptionGroup) and e.exceptions:
+    while isinstance(e, _Group) and e.exceptions:
         e = e.exceptions[0]
     name = type(e).__name__
     if isinstance(e, (ConnectionError, OSError)) or "Connect" in name:
