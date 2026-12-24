@@ -35,6 +35,7 @@ def test_unified_export_csv(auth_client, app):
     r = auth_client.get("/api/export?type=records&format=csv")
     assert r.status_code == 200
     assert r.mimetype == "text/csv"
+    assert "餐饮" in r.get_data(as_text=True)   # 读完流式响应,它占着的请求上下文才会释放
 
 
 def test_unified_export_json(auth_client, app):

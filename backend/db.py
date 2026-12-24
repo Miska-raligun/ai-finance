@@ -34,22 +34,25 @@ def db_path() -> str:
     return DB_FILE or config.DB_FILE
 
 
+def connect() -> sqlite3.Connection:
+    """新开一个独立连接(调用方负责关闭)。"""
+    conn = sqlite3.connect(db_path())
+    conn.row_factory = sqlite3.Row
+    _tune_connection(conn)
+    return conn
+
+
 def get_db():
     """在 Flask 请求上下文中复用连接并自动关闭；Flask 外返回独立连接（调用方需自行关闭）"""
     try:
         from flask import g, has_app_context
         if has_app_context():
             if 'db' not in g:
-                g.db = sqlite3.connect(db_path())
-                g.db.row_factory = sqlite3.Row
-                _tune_connection(g.db)
+                g.db = connect()
             return g.db
     except ImportError:
         pass
-    conn = sqlite3.connect(db_path())
-    conn.row_factory = sqlite3.Row
-    _tune_connection(conn)
-    return conn
+    return connect()
 
 
 def close_db(e=None):
@@ -94,7 +97,8 @@ def column_exists(cur, table, column):
 
 
 def init_db():
-    conn = get_db()
+    # 自己开连接、用完关掉:不能借用当前请求的连接(结束时会把它关了,请求后面就没法用)
+    conn = connect()
     cur = conn.cursor()
 
     # ✅ 每次启动清空所有表（调试用）
