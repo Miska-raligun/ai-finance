@@ -99,6 +99,7 @@ python config.py               # 查看当前生效的全部配置(密钥只显�
 | `AI_JOB_WORKERS` | 4 | 后台 AI 任务并发数 |
 | `SESSION_COOKIE_SECURE` | 0 | 站点走 HTTPS 时设 `1` |
 | `WAF_*` | — | 安全中间件:白名单、频率、封禁时长、AI 判定用的模型 |
+| `MCP_HOST` / `MCP_PUBLIC_URL` | 0.0.0.0 / 空 | MCP 监听地址和对外地址;走 Nginx HTTPS 时设 `127.0.0.1` 和 `https://<域名>` |
 | `DEPLOY_BRANCH` / `DEPLOY_SERVICES` | main / 三个 systemd 服务 | 部署脚本用 |
 | `PIP_INDEX_URL` / `NPM_REGISTRY` | 官方源 | 服务器访问官方源慢时填镜像 |
 
@@ -167,40 +168,65 @@ python tools.py --write-docs             # 改了工具之后,重新生成 skill
 
 ## 远程 MCP 接入
 
-MCP Server 使用 **Streamable HTTP 传输**,供运行在**其他设备**上的 AI Agent 远程调用记账功能。只需要:**服务器地址**、**用户名**、**密码**(就是 Web 前端的账号,数据按账号隔离)。
+MCP Server 使用 **Streamable HTTP 传输**,供 Claude Code、自建 Agent 系统等远程调用记账和投资工具。
 
-- **地址**:`http://<服务器IP>:5001/mcp`
-- **鉴权**:HTTP Header `Authorization: Bearer <用户名>:<密码>`
+### 1. 创建接入令牌
 
-> 确保服务器防火墙已放行 **5001** 端口。经公网访问时建议放在 HTTPS 反向代理后面。
+登录网页,点侧边栏 **🔑 令牌** → 新建令牌:
 
-### Claude Code
+- **每个外部系统建一个**,名字写清楚是谁在用;不用了随时吊销,吊销**立即生效**(已连着的会话也会断)
+- **权限**:只读(只能查账、看持仓,看不到写操作的工具)或读写(还能记账、删除、改预算、改持仓)
+- **有效期**:30 天 / 90 天 / 1 年 / 不过期
+- 创建时要再输一次登录密码;令牌**只显示一次**,服务器只存它的哈希
+- 列表里能看到每个令牌最近一次使用的时间和来源 IP
 
-在**你自己电脑**的 `~/.claude.json` 中添加:
+请求时带上 `Authorization: Bearer <令牌>`。以前的「用户名:密码」方式已停用。同一 IP 认证失败过多会被暂时拒绝(和网页登录共用次数限制)。
+
+### 2. 地址:建议走 HTTPS
+
+令牌是长期凭据,不要用明文 HTTP 在公网上传。推荐让 Nginx 转发,MCP 端口只监听本机:
+
+```nginx
+location /mcp {
+    proxy_pass http://127.0.0.1:5001;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_buffering off;          # MCP 用流式回复
+    proxy_read_timeout 3600s;
+}
+```
+
+`backend/.env` 里设 `MCP_HOST=127.0.0.1`(不再对外开放 5001)和 `MCP_PUBLIC_URL=https://<你的域名>`,地址就是 `https://<你的域名>/mcp`,网页的令牌页面也会显示它。前面有 Cloudflare 且开了机器人防护的话,给 `/mcp` 加一条跳过规则,否则 Agent 的请求可能被拦。
+
+### 3. 客户端配置
+
+Claude Code(`~/.claude.json`):
 
 ```json
 {
   "mcpServers": {
     "ai-finance": {
       "type": "http",
-      "url": "http://<服务器IP>:5001/mcp",
-      "headers": {
-        "Authorization": "Bearer 你的用户名:你的密码"
-      }
+      "url": "https://<你的域名>/mcp",
+      "headers": { "Authorization": "Bearer aif_..." }
     }
   }
 }
 ```
 
-### 其他 MCP 客户端 / 不支持 MCP 的 Agent
+其他支持 Streamable HTTP 和自定义请求头的 MCP 客户端同样配置。不支持 MCP 的 Agent 可以用 `skills/finance_client.py`(命令行或 Python import,工具清单从服务器实时读取):
 
-支持 Streamable HTTP 的客户端按同样方式配置。不支持 MCP 的 Agent 可以用 `skills/finance_client.py`(命令行或 Python import,工具清单从服务器实时读取)。
+```bash
+export FINANCE_MCP_URL=https://<你的域名>/mcp FINANCE_TOKEN=aif_...
+python skills/finance_client.py list
+```
 
 ### 工具列表
 
 全部工具和参数见 [`skills/ai-finance.md`](skills/ai-finance.md),那一段由代码生成,和服务器实际提供的一致。把它复制到 `~/.claude/skills/ai-finance.md`,在 Claude Code 里执行 `/ai-finance` 即可让 Agent 了解调用规范。
 
-注意:通过 MCP 调用的写操作(记账、删除、改预算、改持仓)**直接生效**,不像 App 里那样先出确认卡片。
+注意:通过 MCP 调用的写操作(记账、删除、改预算、改持仓)**直接生效**,不像 App 里那样先出确认卡片。只想让外部系统查数据,就给它只读令牌。
 
 ---
 

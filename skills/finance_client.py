@@ -17,8 +17,7 @@ Python:
 
 环境变量:
     FINANCE_MCP_URL   MCP 地址(默认 http://localhost:5001/mcp)
-    FINANCE_USERNAME  Web 账号用户名
-    FINANCE_PASSWORD  Web 账号密码
+    FINANCE_TOKEN     接入令牌(网页侧边栏「🔑 令牌」里创建,aif_ 开头)
 """
 
 from __future__ import annotations
@@ -29,14 +28,13 @@ import os
 import sys
 
 MCP_URL = os.getenv("FINANCE_MCP_URL", "http://localhost:5001/mcp")
-_USERNAME = os.getenv("FINANCE_USERNAME", "")
-_PASSWORD = os.getenv("FINANCE_PASSWORD", "")
+_TOKEN = os.getenv("FINANCE_TOKEN", "")
 
 
 def _auth_header() -> dict:
-    if not _USERNAME or not _PASSWORD:
-        raise RuntimeError("请设置环境变量 FINANCE_USERNAME 和 FINANCE_PASSWORD(与 Web 登录账号相同)")
-    return {"Authorization": f"Bearer {_USERNAME}:{_PASSWORD}"}
+    if not _TOKEN:
+        raise RuntimeError("请设置环境变量 FINANCE_TOKEN(在网页侧边栏「🔑 令牌」里创建)")
+    return {"Authorization": f"Bearer {_TOKEN}"}
 
 
 def _transport():
@@ -129,5 +127,6 @@ if __name__ == "__main__":
     except Exception as e:  # noqa: BLE001
         cause = _root_cause(e)
         print(f"调用失败:{type(cause).__name__}: {cause}\n"
-              f"请检查 FINANCE_MCP_URL({MCP_URL})和用户名、密码。", file=sys.stderr)
+              f"请检查 FINANCE_MCP_URL({MCP_URL})和 FINANCE_TOKEN(令牌是否过期或被吊销)。",
+              file=sys.stderr)
         sys.exit(1)

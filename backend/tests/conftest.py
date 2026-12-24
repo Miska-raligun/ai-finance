@@ -73,10 +73,11 @@ def app(temp_db, monkeypatch):
     from routes.travel_ai import travel_ai_bp
     from routes.ai_jobs import ai_jobs_bp
     from routes.chat import chat_bp
+    from routes.tokens import tokens_bp
 
     for bp in [auth_bp, records_bp, income_bp, categories_bp, budgets_bp, stats_bp, admin_bp,
                investment_bp, reports_bp, export_bp, import_bp, health_bp, recurring_bp, receipts_bp,
-               tips_bp, decide_bp, checkup_bp, travel_bp, travel_ai_bp, ai_jobs_bp, chat_bp]:
+               tips_bp, decide_bp, checkup_bp, travel_bp, travel_ai_bp, ai_jobs_bp, chat_bp, tokens_bp]:
         flask_app.register_blueprint(bp)
 
     yield flask_app

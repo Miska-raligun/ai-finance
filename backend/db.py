@@ -396,6 +396,7 @@ _USER_DATA_TABLES = (
     "user_profiles",
     "rebalance_cache",
     "llm_usage",
+    "api_tokens",
 )
 
 

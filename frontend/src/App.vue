@@ -70,7 +70,11 @@
         <div class="side-actions">
           <button class="side-btn primary" @click="showDecisionHelper = true">💭 买之前问一下</button>
           <button class="side-btn" @click="showCheckup = true">🩺 财务体检</button>
-          <button class="side-btn" @click="showThemePicker = true">🎨 主题</button>
+          <!-- 两个不常用的入口并排,侧栏高度不变 -->
+          <div class="side-row">
+            <button class="side-btn" @click="showThemePicker = true">🎨 主题</button>
+            <button class="side-btn" @click="showApiTokens = true">🔑 令牌</button>
+          </div>
           <button class="side-btn" @click="openConfigPanel">⚙️ 模型配置</button>
           <button class="side-btn danger" @click="logout">🚪 退出登录</button>
         </div>
@@ -137,7 +141,10 @@
             <div class="user-name">{{ username }}</div>
           </div>
           <div class="side-actions">
-            <button class="side-btn" @click="showThemePicker = true; showDrawer=false">🎨 主题</button>
+            <div class="side-row">
+              <button class="side-btn" @click="showThemePicker = true; showDrawer=false">🎨 主题</button>
+              <button class="side-btn" @click="showApiTokens = true; showDrawer=false">🔑 令牌</button>
+            </div>
             <button class="side-btn" @click="openConfigPanel(); showDrawer=false">⚙️ 模型配置</button>
             <button class="side-btn danger" @click="logout">🚪 退出登录</button>
           </div>
@@ -214,6 +221,9 @@
         <!-- 决策助手：买之前问一下 -->
         <DecisionHelper v-model="showDecisionHelper" />
 
+        <!-- 接入令牌：给 MCP 等外部系统用 -->
+        <ApiTokens v-model="showApiTokens" />
+
         <!-- 财务体检：健康分 + 四维 + 趋势 -->
         <FinancialCheckup v-model="showCheckup" />
       </el-main>
@@ -236,6 +246,8 @@ import iconBeaver from '@/assets/decor/avatars/beaver.svg'
 import iconFox from '@/assets/decor/avatars/fox.svg'
 import ThemePicker from '@/components/ThemePicker.vue'
 import DecisionHelper from '@/components/DecisionHelper.vue'
+// 接入令牌弹窗不常用,按需加载
+const ApiTokens = defineAsyncComponent(() => import('@/components/ApiTokens.vue'))
 // FinancialCheckup 自带 ECharts 仪表 + 折线，挂在全局 App.vue 里会拖首屏。
 // 改成异步组件——只有用户点「🩺 财务体检」按钮 v-model 切到 true 时才网络拉。
 const FinancialCheckup = defineAsyncComponent(() => import('@/components/FinancialCheckup.vue'))
@@ -271,6 +283,7 @@ const active = ref(route.path)
 const showConfig = ref(false)
 const showThemePicker = ref(false)
 const showDecisionHelper = ref(false)
+const showApiTokens = ref(false)
 const showCheckup = ref(false)
 const llmUrl = ref('')
 const llmKey = ref('')
@@ -965,6 +978,12 @@ body {
   gap: 6px;
   padding: 0 4px;
 }
+.side-row {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+}
+.side-row .side-btn { flex: 1; min-width: 0; padding-left: 6px; padding-right: 6px; }
 .side-btn {
   width: 100%;
   padding: 9px 12px;

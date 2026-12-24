@@ -89,7 +89,7 @@ _SETTINGS: dict[str, Setting] = {
                          "/api/users", "/api/investment", "/api/reports", "/api/profile",
                          "/api/export", "/api/admin", "/api/recurring", "/api/receipts",
                          "/api/anon", "/api/decide", "/api/checkup", "/api/trips",
-                         "/api/public", "/api/ai-jobs"],
+                         "/api/public", "/api/ai-jobs", "/api/tokens"],
                         _list, "不经安全判定、不计频率的路径前缀,逗号分隔"),
     "WAF_RATE_LIMIT": _S(60, int, "非白名单路径:窗口内每个 IP 最多请求数,超过即封"),
     "WAF_RATE_WINDOW": _S(60, int, "上面那个窗口的长度(秒)"),
@@ -112,10 +112,16 @@ _SETTINGS: dict[str, Setting] = {
         "travel_ai.ai_fill_days": "5/minute",
         "travel_ai.ai_fill_spots": "5/minute",
         "travel_ai.ai_block": "30/minute",
+        "tokens.create_token": "10/minute",
     }, json.loads, "各接口的限流规则(JSON)"),
 
     # ── MCP 服务 ─────────────────────────────────────────────────────
     "MCP_PORT": _S(5001, int, "记账 MCP 服务端口"),
+    "MCP_HOST": _S("0.0.0.0", str,
+                   "MCP 服务监听地址;用 Nginx 走 HTTPS 转发时改成 127.0.0.1,别让 5001 直接暴露"),
+    "MCP_PUBLIC_URL": _S("", str,
+                         "MCP 对外的站点地址(如 https://example.com),MCP 地址就是 <它>/mcp;"
+                         "在网页「🔑 令牌」里显示给用户"),
     "MINIMAX_MCP_PORT": _S(5002, int, "图片识别 MCP 服务端口"),
     "MINIMAX_API_KEY": _S("", str, "MiniMax 图片识别的 key", secret=True),
     "MINIMAX_API_HOST": _S("https://api.minimaxi.com", str, "MiniMax 接口地址"),
