@@ -132,10 +132,8 @@ _SETTINGS: dict[str, Setting] = {
                           "部署后要重启的 systemd 服务,逗号分隔;不存在的会跳过"),
     "DEPLOY_HEALTH_URL": _S("http://127.0.0.1:5000/api/heartbeat", str, "部署后检查的健康地址"),
     "DEPLOY_FRONTEND": _S("download", str,
-                          "前端怎么来:download = 下载 CI 为这个提交构建好的包(默认,服务器不用装 Node);"
-                          "build = 在服务器上构建"),
-    "DEPLOY_DIST_URL": _S("", str,
-                          "前端包的下载地址,{sha} 换成提交号;留空 = origin 仓库的 frontend-builds 发布页"),
+                          "前端怎么来:download = 用 CI 为这个提交构建好的(frontend-dist 分支,随 git 拉取,默认);"
+                          "build = 在服务器上构建(需要 Node.js)"),
     "DEPLOY_DIST_WAIT": _S(900, int, "刚推送时云端可能还在构建,最多等几秒"),
     "DEPLOY_KEEP_ASSETS_DAYS": _S(14, int,
                                   "前端旧版本静态文件保留天数(部署前打开的页面还能加载)"),

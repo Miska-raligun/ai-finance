@@ -11,7 +11,8 @@
 #   2. 拉代码、切到目标版本
 #   3. Python 虚拟环境和依赖;第一次部署时生成 backend/.env
 #   4. 备份数据库(tools/backup_db.py)
-#   5. 前端:默认从 GitHub 下载 CI 为这个提交构建好的包(服务器不用装 Node、不占 CPU);
+#   5. 前端:默认用 CI 为这个提交构建好的(在 frontend-dist 分支上,随 git 一起拉下来;
+#      服务器不用装 Node、不占 CPU);
 #      DEPLOY_FRONTEND=build 时改为在本机构建。先放到临时目录再整体换上,
 #      旧版本的静态文件保留几天,部署前就打开着的页面还能加载它们
 #   6. 重启 systemd 服务(DEPLOY_SERVICES,没有的跳过),检查健康地址
@@ -130,7 +131,9 @@ step "更新代码"
 DEPLOYED_MARK="$ROOT/.git/ai-finance-deployed"     # 上一次成功部署的提交
 PREV="$(cat "$DEPLOYED_MARK" 2>/dev/null || git_ rev-parse HEAD)"
 TARGET="${REF:-$(cfg DEPLOY_BRANCH main)}"
+DIST_BRANCH=frontend-dist
 git_ fetch -q --prune origin
+git_ fetch -q origin "+refs/heads/$DIST_BRANCH:refs/remotes/origin/$DIST_BRANCH" 2>/dev/null || true
 
 # 老版本把 frontend/dist 提交在仓库里;新版本不再提交它,切过去时 git 会把它删掉。
 # 先留一份,删掉后立刻放回去,网站不断档。
@@ -213,40 +216,34 @@ if [ "$(cfg DEPLOY_FRONTEND download)" = build ]; then
   fi
   (cd "$FRONTEND" && as_owner "$FRONTEND" npx vite build --outDir dist.new --emptyOutDir --logLevel error)
 else
-  step "下载前端(云端构建)"
-  URL="$(cfg DEPLOY_DIST_URL)"
-  if [ -z "$URL" ]; then
-    # 默认:origin 所在 GitHub 仓库的 frontend-builds 发布页(公开仓库,不用登录)
-    SLUG="$(git_ remote get-url origin | sed -E 's#^.*github\.com[:/]+##; s#\.git$##')"
-    [[ "$SLUG" == */* && "$SLUG" != *github* ]] \
-      || die "origin 不是 GitHub 仓库,请在 .env 里设 DEPLOY_DIST_URL"
-    URL="https://github.com/$SLUG/releases/download/frontend-builds/dist-{sha}.tar.gz"
-  fi
-  URL="${URL//\{sha\}/$NEW}"
-  PKG="$(mktemp -d)"
+  step "取前端(云端构建好的,走 git)"
+  # CI 把每个 main 提交构建好的前端提交到 frontend-dist 分支,提交说明是「dist for <提交号>」。
+  # 和拉代码走同一个 git 连接,不需要额外访问别的下载服务器;内容由 git 的哈希保证完整。
   WAIT="$(cfg DEPLOY_DIST_WAIT 900)"
   START=$SECONDS
-  printf '    %s ' "$URL"
-  until curl -fsSL --retry 2 -o "$PKG/dist.tar.gz" "$URL" 2>/dev/null \
-        && curl -fsSL --retry 2 -o "$PKG/dist.tar.gz.sha256" "$URL.sha256" 2>/dev/null; do
-    if [ $((SECONDS - START)) -ge "$WAIT" ]; then
-      echo
-      rm -rf "$PKG"
-      die "等了 $WAIT 秒还没下载到 ${NEW:0:7} 的前端包。看一下 GitHub Actions 里「前端构建发布」
-  有没有跑完、有没有失败。这个提交如果不在 main 上(或是这个功能之前的老版本),云端没有它的包,
-  可以临时用  ${RERUN/sudo /sudo DEPLOY_FRONTEND=build }  在本机构建。"
-    fi
-    printf '.'; sleep 15     # 刚推送时 CI 还在构建,等一会儿
-  done
-  echo
-  (cd "$PKG" && echo "$(awk '{print $1}' dist.tar.gz.sha256)  dist.tar.gz" | sha256sum -c --quiet -) \
-    || { rm -rf "$PKG"; die "前端包校验和不对,已放弃(没有改动线上前端)"; }
-  chmod 755 "$PKG"; chmod 644 "$PKG"/*
+  find_dist() {
+    git_ log "origin/$DIST_BRANCH" --format=%H -1 --fixed-strings --grep="dist for $NEW" 2>/dev/null || true
+  }
+  DIST_COMMIT="$(find_dist)"
+  if [ -z "$DIST_COMMIT" ]; then
+    printf '    云端还在构建 %s 的前端,等它完成' "${NEW:0:7}"
+    while [ -z "$DIST_COMMIT" ]; do
+      if [ $((SECONDS - START)) -ge "$WAIT" ]; then
+        echo
+        die "等了 $WAIT 秒,frontend-dist 分支上还没有 ${NEW:0:7} 的前端。看一下 GitHub Actions 里
+  「前端构建发布」有没有跑完、有没有失败。这个提交如果不在 main 上(或是这个功能之前的老版本),
+  云端没有它的前端,可以临时用  ${RERUN/sudo /sudo DEPLOY_FRONTEND=build }  在本机构建。"
+      fi
+      printf '.'; sleep 15
+      git_ fetch -q origin "$DIST_BRANCH" 2>/dev/null || true
+      DIST_COMMIT="$(find_dist)"
+    done
+    echo
+  fi
   as_owner "$FRONTEND" mkdir "$FRONTEND/dist.new"
-  as_owner "$FRONTEND" tar -xzf "$PKG/dist.tar.gz" --no-same-owner -C "$FRONTEND/dist.new"
-  rm -rf "$PKG"
-  [ -f "$FRONTEND/dist.new/index.html" ] || die "前端包里没有 index.html"
-  info "已下载并校验"
+  git_ archive "$DIST_COMMIT" | as_owner "$FRONTEND" tar -x --no-same-owner -C "$FRONTEND/dist.new"
+  [ -f "$FRONTEND/dist.new/index.html" ] || die "frontend-dist 里 ${NEW:0:7} 的前端缺 index.html"
+  info "已取到(frontend-dist ${DIST_COMMIT:0:7})"
 fi
 
 KEEP_DAYS="$(cfg DEPLOY_KEEP_ASSETS_DAYS 14)"

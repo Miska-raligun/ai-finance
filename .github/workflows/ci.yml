@@ -53,8 +53,6 @@ jobs:
     name: 部署脚本(全新安装 + 再次更新 + 回滚)
     runs-on: ubuntu-latest
     env:
-      # 前端包从本地文件"下载"(线上是 GitHub 发布页),流程完全一样
-      DEPLOY_DIST_URL: file:///tmp/pkgs/dist-{sha}.tar.gz
       DEPLOY_DIST_WAIT: "5"
     steps:
       - uses: actions/checkout@v4
@@ -71,20 +69,24 @@ jobs:
           set -x
           git config --global user.email ci@example.invalid
           git config --global user.name ci
-          mkdir -p /tmp/pkgs
-          pkg() {   # 和「前端构建发布」一样打包:pkg <仓库目录>
-            (cd "$1/frontend" && npm ci --no-audit --no-fund --loglevel=error && npm run build >/dev/null)
-            local sha; sha="$(git -C "$1" rev-parse HEAD)"
-            tar -C "$1/frontend/dist" -czf "/tmp/pkgs/dist-$sha.tar.gz" .
-            (cd /tmp/pkgs && sha256sum "dist-$sha.tar.gz" > "dist-$sha.tar.gz.sha256")
-          }
-          pkg "$PWD"
           git clone -q --bare . /tmp/origin.git
           git -C /tmp/origin.git branch -f main "$GITHUB_SHA"
+          pkg() {   # 和「前端构建发布」一样:构建 <仓库目录> 的前端,提交到 frontend-dist
+            (cd "$1/frontend" && npm ci --no-audit --no-fund --loglevel=error && npm run build >/dev/null)
+            local sha; sha="$(git -C "$1" rev-parse HEAD)"
+            rm -rf /tmp/distwork && git clone -q /tmp/origin.git /tmp/distwork
+            (cd /tmp/distwork \
+              && { git checkout -q -b frontend-dist origin/frontend-dist 2>/dev/null \
+                   || git checkout -q --orphan frontend-dist; } \
+              && find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} + \
+              && cp -a "$1/frontend/dist/." . && git add -A \
+              && git commit -q --allow-empty -m "dist for $sha" && git push -q origin frontend-dist)
+          }
+          pkg "$PWD"
           git clone -q -b main /tmp/origin.git /tmp/server
           cd /tmp/server
 
-          # 1. 全新安装:建虚拟环境、生成 .env、下载前端
+          # 1. 全新安装:建虚拟环境、生成 .env、取云端构建好的前端
           ./deploy.sh
           test -f frontend/dist/index.html
           test ! -d frontend/node_modules              # 服务器上没跑 npm
@@ -105,17 +107,11 @@ jobs:
           grep -rq "(新版)" frontend/dist/assets
           test "$(git rev-parse HEAD)" = "$(git -C /tmp/origin.git rev-parse main)"
 
-          # 4. 前端包被篡改:校验不过,拒绝部署
-          cp "/tmp/pkgs/dist-$GITHUB_SHA.tar.gz.sha256" /tmp/good.sha256
-          echo "0000  dist-$GITHUB_SHA.tar.gz" > "/tmp/pkgs/dist-$GITHUB_SHA.tar.gz.sha256"
-          if ./deploy.sh --ref "$GITHUB_SHA"; then echo "应该失败"; exit 1; fi
-          cp /tmp/good.sha256 "/tmp/pkgs/dist-$GITHUB_SHA.tar.gz.sha256"
-
-          # 5. 回滚到上一版
+          # 4. 回滚到上一版:取回那一版的前端
           ./deploy.sh --ref "$GITHUB_SHA"
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(tar -xzOf "/tmp/pkgs/dist-$GITHUB_SHA.tar.gz" ./index.html)" = "$(cat frontend/dist/index.html)"
+          test "$(git -C /tmp/origin.git show "frontend-dist~1:index.html")" = "$(cat frontend/dist/index.html)"
 
-          # 6. 仍可选择在本机构建
+          # 5. 仍可选择在本机构建
           DEPLOY_FRONTEND=build ./deploy.sh --ref "$GITHUB_SHA"
           test -d frontend/node_modules

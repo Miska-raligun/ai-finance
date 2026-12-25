@@ -118,17 +118,17 @@ python config.py               # 查看当前生效的全部配置(密钥只显�
 
 ## 服务器部署
 
-环境:Linux + systemd,Python ≥ 3.10,curl,前面一层 Nginx。**服务器不需要 Node.js**:前端由 GitHub Actions 构建。
+环境:Linux + systemd,Python ≥ 3.10,git,curl,前面一层 Nginx。**服务器不需要 Node.js**:前端由 GitHub Actions 构建。
 
 ```bash
 git clone <仓库地址> ai-finance && cd ai-finance
-sudo ./deploy.sh          # 第一次:建虚拟环境、装依赖、生成 backend/.env、下载前端
+sudo ./deploy.sh          # 第一次:建虚拟环境、装依赖、生成 backend/.env、取前端
                           # 之后每次更新也是这一条
 ```
 
-`deploy.sh` 依次:检查环境 → 拉取 `DEPLOY_BRANCH`(默认 `main`)→ 装依赖 → 备份数据库 → 下载这个提交的前端包、校验后整体替换(旧版本的静态文件保留 14 天,部署时开着的页面不会缺样式)→ 重启 `DEPLOY_SERVICES` 里的 systemd 服务 → 检查 `/api/heartbeat`。数据库迁移在服务启动时自动执行。
+`deploy.sh` 依次:检查环境 → 拉取 `DEPLOY_BRANCH`(默认 `main`)→ 装依赖 → 备份数据库 → 取出这个提交的前端(云端构建好的)整体替换(旧版本的静态文件保留 14 天,部署时开着的页面不会缺样式)→ 重启 `DEPLOY_SERVICES` 里的 systemd 服务 → 检查 `/api/heartbeat`。数据库迁移在服务启动时自动执行。
 
-- **前端从哪来**:每次推送到 `main`,GitHub Actions 的「前端构建发布」会构建前端,按提交号上传到仓库的发布页 `frontend-builds`(`dist-<提交号>.tar.gz` 和校验文件,保留最近 30 个)。`deploy.sh` 下载对应提交的包并校验;刚推送时云端可能还在构建,脚本会等它(最多 `DEPLOY_DIST_WAIT` 秒)。想在服务器上自己构建,在 `.env` 设 `DEPLOY_FRONTEND=build`
+- **前端从哪来**:每次推送到 `main`,GitHub Actions 的「前端构建发布」构建前端,提交到 `frontend-dist` 分支(提交说明「dist for <提交号>」)。`deploy.sh` 拉代码时顺带拉这个分支,取出对应提交的前端,和拉代码走同一个 git 连接。刚推送时云端可能还在构建,脚本会等它(最多 `DEPLOY_DIST_WAIT` 秒)。想在服务器上自己构建,在 `.env` 设 `DEPLOY_FRONTEND=build`
 - **回滚**:`sudo ./deploy.sh --ref <提交>`(每次部署结束都会打印上一版的提交号和数据库备份位置)
 - **服务器上改过代码文件**:脚本会停下、什么都不动,并把改动另存成 patch;把配置搬到 `.env` 后用 `--force` 重跑(改动会 `git stash` 起来)
 - **定时备份**:`crontab -e` 加一行 `17 3 * * * cd <仓库>/backend && venv/bin/python tools/backup_db.py`

@@ -1,0 +1,51 @@
+name: 前端构建发布
+
+# main 每次更新都在 GitHub 上构建一次前端,提交到 frontend-dist 分支,
+# 提交说明是「dist for <main 的提交号>」。服务器上的 deploy.sh 拉代码时顺带拉这个分支,
+# 按提交号取出对应的前端:和拉代码走同一个 git 连接,服务器不用装 Node、不用跑构建。
+# 分支保留每次的构建,回滚时也取得到。
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:      # 手动补构建(在 Actions 页面选分支运行)
+
+permissions:
+  contents: write         # 推送 frontend-dist 分支
+
+concurrency:
+  group: frontend-dist
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: 构建
+        working-directory: frontend
+        run: npm ci --no-audit --no-fund && npm run build
+      - name: 提交到 frontend-dist 分支
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          out="$RUNNER_TEMP/frontend-dist"
+          git init -q "$out" && cd "$out"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git fetch -q --depth 1 origin frontend-dist; then
+            git checkout -q -b frontend-dist FETCH_HEAD
+          else
+            git checkout -q --orphan frontend-dist     # 第一次:新建分支
+          fi
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -a "$GITHUB_WORKSPACE/frontend/dist/." .
+          git add -A
+          git commit -q --allow-empty -m "dist for $GITHUB_SHA"
+          git push -q origin frontend-dist
