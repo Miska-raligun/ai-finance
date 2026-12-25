@@ -131,12 +131,18 @@ _SETTINGS: dict[str, Setting] = {
     "DEPLOY_SERVICES": _S(["jzflask", "ai-finance-mcp", "ai-finance-minimax-mcp"], _list,
                           "部署后要重启的 systemd 服务,逗号分隔;不存在的会跳过"),
     "DEPLOY_HEALTH_URL": _S("http://127.0.0.1:5000/api/heartbeat", str, "部署后检查的健康地址"),
+    "DEPLOY_FRONTEND": _S("download", str,
+                          "前端怎么来:download = 下载 CI 为这个提交构建好的包(默认,服务器不用装 Node);"
+                          "build = 在服务器上构建"),
+    "DEPLOY_DIST_URL": _S("", str,
+                          "前端包的下载地址,{sha} 换成提交号;留空 = origin 仓库的 frontend-builds 发布页"),
+    "DEPLOY_DIST_WAIT": _S(900, int, "刚推送时云端可能还在构建,最多等几秒"),
     "DEPLOY_KEEP_ASSETS_DAYS": _S(14, int,
                                   "前端旧版本静态文件保留天数(部署前打开的页面还能加载)"),
     "BACKUP_DIR": _S(str(BACKEND_DIR / "logs" / "backups"), str, "数据库备份目录"),
     "BACKUP_KEEP": _S(14, int, "数据库备份保留份数"),
     "PIP_INDEX_URL": _S("", str, "pip 镜像地址;留空用官方 PyPI(服务器访问 PyPI 慢时再填)"),
-    "NPM_REGISTRY": _S("", str, "npm 镜像地址;留空用官方源"),
+    "NPM_REGISTRY": _S("", str, "npm 镜像地址;留空用官方源(只有 DEPLOY_FRONTEND=build 时用到)"),
 }
 
 # 新部署时 .env 里必须填的项(其余都有能用的默认值)

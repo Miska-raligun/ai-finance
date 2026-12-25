@@ -50,8 +50,12 @@ jobs:
       - run: npm run build
 
   deploy:
-    name: 部署脚本(全新安装 + 再次更新)
+    name: 部署脚本(全新安装 + 再次更新 + 回滚)
     runs-on: ubuntu-latest
+    env:
+      # 前端包从本地文件"下载"(线上是 GitHub 发布页),流程完全一样
+      DEPLOY_DIST_URL: file:///tmp/pkgs/dist-{sha}.tar.gz
+      DEPLOY_DIST_WAIT: "5"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -59,27 +63,59 @@ jobs:
           python-version: "3.12"
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - name: shellcheck
         run: shellcheck -S warning deploy.sh dev.sh
       - name: 模拟一台新服务器部署
         run: |
+          set -x
           git config --global user.email ci@example.invalid
           git config --global user.name ci
+          mkdir -p /tmp/pkgs
+          pkg() {   # 和「前端构建发布」一样打包:pkg <仓库目录>
+            (cd "$1/frontend" && npm ci --no-audit --no-fund --loglevel=error && npm run build >/dev/null)
+            local sha; sha="$(git -C "$1" rev-parse HEAD)"
+            tar -C "$1/frontend/dist" -czf "/tmp/pkgs/dist-$sha.tar.gz" .
+            (cd /tmp/pkgs && sha256sum "dist-$sha.tar.gz" > "dist-$sha.tar.gz.sha256")
+          }
+          pkg "$PWD"
           git clone -q --bare . /tmp/origin.git
           git -C /tmp/origin.git branch -f main "$GITHUB_SHA"
           git clone -q -b main /tmp/origin.git /tmp/server
           cd /tmp/server
-          ./deploy.sh                      # 全新安装:建虚拟环境、生成 .env、构建前端
+
+          # 1. 全新安装:建虚拟环境、生成 .env、下载前端
+          ./deploy.sh
           test -f frontend/dist/index.html
+          test ! -d frontend/node_modules              # 服务器上没跑 npm
           grep -q '^SECRET_KEY=.\{64\}$' backend/.env
-          # 再发一个版本:只改前端,检查更新、旧文件保留
+
+          # 2. 新版本推上去了但云端还没构建好:等不到就失败,线上前端不动
           (cd /tmp && git clone -q -b main /tmp/origin.git next && cd next \
             && sed -i 's/智能记账助手/智能记账助手(新版)/' frontend/src/views/ChatView.vue \
             && git commit -qam "ci: next" && git push -q origin main)
+          before="$(cat frontend/dist/index.html)"
+          if ./deploy.sh; then echo "应该失败"; exit 1; fi
+          test "$before" = "$(cat frontend/dist/index.html)"
+
+          # 3. 云端构建好以后再部署:换上新前端,旧文件保留
+          pkg /tmp/next
           ./deploy.sh | tee /tmp/second.log
           grep -q "保留了 [1-9]" /tmp/second.log
+          grep -rq "(新版)" frontend/dist/assets
           test "$(git rev-parse HEAD)" = "$(git -C /tmp/origin.git rev-parse main)"
-          # 回滚到上一版
+
+          # 4. 前端包被篡改:校验不过,拒绝部署
+          cp "/tmp/pkgs/dist-$GITHUB_SHA.tar.gz.sha256" /tmp/good.sha256
+          echo "0000  dist-$GITHUB_SHA.tar.gz" > "/tmp/pkgs/dist-$GITHUB_SHA.tar.gz.sha256"
+          if ./deploy.sh --ref "$GITHUB_SHA"; then echo "应该失败"; exit 1; fi
+          cp /tmp/good.sha256 "/tmp/pkgs/dist-$GITHUB_SHA.tar.gz.sha256"
+
+          # 5. 回滚到上一版
           ./deploy.sh --ref "$GITHUB_SHA"
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(tar -xzOf "/tmp/pkgs/dist-$GITHUB_SHA.tar.gz" ./index.html)" = "$(cat frontend/dist/index.html)"
+
+          # 6. 仍可选择在本机构建
+          DEPLOY_FRONTEND=build ./deploy.sh --ref "$GITHUB_SHA"
+          test -d frontend/node_modules
