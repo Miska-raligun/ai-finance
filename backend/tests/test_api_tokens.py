@@ -21,7 +21,7 @@ def test_create_shows_token_once_and_stores_only_hash(auth_client, app):
     raw = body["token"]
     assert raw.startswith("aif_") and len(raw) > 40
     assert body["item"]["scope"] == "write" and body["item"]["prefix"] == raw[:10]
-    assert body["mcp_url"].endswith("/mcp")
+    assert body["mcp_url"] == ""                    # 没配 MCP_PUBLIC_URL:页面提示去配
 
     from db import get_db
     from services.api_tokens import hash_token
@@ -115,3 +115,8 @@ def test_purging_user_removes_tokens(auth_client, app):
 
 def test_requires_login(client):
     assert client.get("/api/tokens").status_code == 401
+
+
+def test_mcp_url_comes_from_public_url(auth_client, monkeypatch):
+    monkeypatch.setenv("MCP_PUBLIC_URL", "https://example.com/")
+    assert auth_client.get("/api/tokens").get_json()["mcp_url"] == "https://example.com/mcp"

@@ -15,9 +15,9 @@ tokens_bp = Blueprint("tokens", __name__)
 
 
 def _mcp_url() -> str:
-    """给用户看的 MCP 地址:配了对外地址用它,否则提示用 服务器IP:端口。"""
+    """给用户看的 MCP 地址;服务器没配 MCP_PUBLIC_URL 时返回空,页面提示去配。"""
     base = config.MCP_PUBLIC_URL.rstrip("/")
-    return f"{base}/mcp" if base else f"http://<服务器地址>:{config.MCP_PORT}/mcp"
+    return f"{base}/mcp" if base else ""
 
 
 @tokens_bp.route("/api/tokens", methods=["GET"])

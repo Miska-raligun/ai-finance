@@ -13,7 +13,11 @@
     </p>
     <div class="endpoint">
       <span class="endpoint-label">MCP 地址</span>
-      <code>{{ mcpUrl }}</code>
+      <code v-if="mcpUrl">{{ mcpUrl }}</code>
+      <span v-else class="endpoint-missing">
+        还没配置。管理员需要在服务器的 backend/.env 里设置 MCP_PUBLIC_URL（如 https://你的域名），
+        并让 Nginx 把 /mcp 转发到 MCP 服务，重启后这里会显示完整地址。
+      </span>
     </div>
 
     <!-- 刚创建:明文只显示这一次 -->
@@ -165,7 +169,7 @@ async function revoke(t) {
 }
 
 const snippet = computed(() => created.value ? JSON.stringify({
-  url: created.value.mcp_url,
+  url: created.value.mcp_url || 'https://<你的域名>/mcp',
   headers: { Authorization: `Bearer ${created.value.token}` },
 }, null, 2) : '')
 
@@ -192,6 +196,7 @@ function fmt(iso) {
 .endpoint { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 16px;
   font-size: 13px; }
 .endpoint-label { color: var(--el-text-color-secondary); }
+.endpoint-missing { color: #b26a00; line-height: 1.6; }
 .endpoint code, .token-meta code { background: rgba(0, 0, 0, 0.05); padding: 2px 6px; border-radius: 6px;
   word-break: break-all; }
 .list-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
