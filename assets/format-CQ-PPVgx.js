@@ -1,0 +1,1 @@
+function n(r,{digits:e=2}={}){return r==null||isNaN(r)?e>0?"0."+"0".repeat(e):"0":Number(r).toLocaleString("zh-CN",{minimumFractionDigits:e,maximumFractionDigits:e})}function i(r,e="minute"){if(!r)return"";const t=String(r).replace("T"," ");return e==="date"?t.slice(0,10):e==="minute"?t.slice(0,16):e==="second"?t.slice(0,19):e==="mmdd"?t.slice(5,10):t}export{n as a,i as f};
