@@ -20,7 +20,7 @@
         <div class="recap-left">
           <header class="recap-head">
             <div class="recap-title">
-              <span class="recap-emoji">🐾</span>
+              <span class="recap-emoji">♪</span>
               <div>
                 <div class="recap-kicker">本月回顾</div>
                 <div class="recap-period">{{ recap.period }}</div>

@@ -3,7 +3,7 @@
     <template #header>🥧 资产配置</template>
     <EmptyHint
       v-if="!hasData"
-      kind="island"
+      kind="stage"
       title="还没有持仓"
       hint="切到「资产明细」点「＋新增资产」录入第一笔，组合分布就会出现在这里。"
     />

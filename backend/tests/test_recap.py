@@ -73,3 +73,16 @@ def test_recap_empty_month(auth_client, monkeypatch):
     body = r.get_json()
     assert body["source"] == "empty"
     assert body["spend_total"] == 0
+
+
+def test_recap_legacy_decoration(auth_client, app):
+    from services.recap import _save_cache
+    with auth_client.session_transaction() as s:
+        uid = s["user_id"]
+    with app.app_context():
+        _save_cache(uid, "2025-09", {
+            "source": "fallback", "caption": "攒下来了 🐾", "spend_total": 88,
+        })
+    body = auth_client.get("/api/reports/recap?month=2025-09").get_json()
+    assert body["caption"] == "攒下来了 ♪"
+    assert body["spend_total"] == 88
