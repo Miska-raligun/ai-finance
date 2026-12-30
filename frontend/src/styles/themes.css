@@ -68,7 +68,6 @@ body[data-theme="dark"] {
 body[data-theme="spring"] {
   --stage-art: url('@/assets/decor/spring.svg');
   --stage-sky: linear-gradient(120deg, #fff0f4, #ffcadb);
-  --stage-label: #c92f68;
   --color-bg: #fff5f5;
   --color-surface: #ffeef0;
   --color-text: #6b3d4d;
@@ -88,7 +87,6 @@ body[data-theme="spring"] {
 body[data-theme="summer"] {
   --stage-art: url('@/assets/decor/summer.svg');
   --stage-sky: linear-gradient(120deg, #cfedff, #8bdff8);
-  --stage-label: #0879a3;
   --color-bg: #f0faff;
   --color-surface: #e0f4fc;
   --color-text: #1d4a6b;
@@ -108,7 +106,6 @@ body[data-theme="summer"] {
 body[data-theme="autumn"] {
   --stage-art: url('@/assets/decor/autumn.svg');
   --stage-sky: linear-gradient(120deg, #fff3d8, #ffd195);
-  --stage-label: #af4b18;
   --color-bg: #fff5e6;
   --color-surface: #fce8c8;
   --color-text: #6b4523;
@@ -128,7 +125,6 @@ body[data-theme="autumn"] {
 body[data-theme="winter"] {
   --stage-art: url('@/assets/decor/winter.svg');
   --stage-sky: linear-gradient(120deg, #dfebff, #abbfea);
-  --stage-label: #4c62b2;
   --color-bg: #f4f6fb;
   --color-surface: #e8ecf5;
   --color-text: #3a4561;

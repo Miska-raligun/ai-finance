@@ -1,4 +1,4 @@
-"""本月回顾：聚合月度亮点 + LLM 俏皮文案，供动森风「本月回顾卡片」使用。
+"""本月回顾：聚合月度亮点 + LLM 俏皮文案，供「本月回顾卡片」使用。
 
 数字底座复用 services.reports._aggregate（与月度报告口径一致，避免同月两处对不上）；
 仅额外算几个「亮点」指标（花最多的一天 / 最大单笔 / 连续记账 / 环比）。
@@ -49,6 +49,9 @@ def compute_recap(
     if not force:
         cached = _load_cached(user_id, period)
         if cached is not None:
+            # 兼容旧版回顾卡，只更新展示文案，不改账目或重新请求模型。
+            if isinstance(cached.get("caption"), str):
+                cached["caption"] = cached["caption"].replace("🐾", "♪")
             return cached
 
     db = get_db()
@@ -115,7 +118,7 @@ def compute_recap(
 
     has_data = bool(agg["by_category_spend"] or agg["by_category_income"])
     if not has_data:
-        highlights["caption"] = "这个月还没有记账数据哦，记几笔再回来看看吧～ 🐾"
+        highlights["caption"] = "这个月还没有记账数据哦，记几笔再回来看看吧～ ♪"
         highlights["source"] = "empty"
     else:
         caption, source = _make_caption(highlights, llm)
@@ -161,8 +164,8 @@ def _make_caption(h: dict, llm: dict | None) -> tuple[str, str]:
         return _template_caption(h), "fallback"
 
     system = (
-        "你是「智能记账助手 Anon」的本月回顾文案模块，语气俏皮亲切，像动森里的小动物管家。"
-        "根据用户本月数据写 1-2 句中文回顾文案，不超过 60 字，可带 1-2 个 emoji，"
+        "你是「智能记账助手 Anon」的本月回顾文案模块，语气俏皮亲切，像乐队吉他手爱音和朋友聊天。"
+        "根据用户本月数据写 1-2 句中文回顾文案，不超过 60 字，可以用音符点缀，"
         "不要罗列数字清单，不要 markdown，直接输出文案本身。"
     )
     user = "本月数据：\n```json\n" + json.dumps(h, ensure_ascii=False) + "\n```"
@@ -196,4 +199,4 @@ def _template_caption(h: dict) -> str:
         parts.append(f"连续记账 {h['streak']} 天，坚持得不错")
     if not parts:
         parts.append("这个月的账本已经记好啦")
-    return "，".join(parts) + " 🐾"
+    return "，".join(parts) + " ♪"

@@ -24,7 +24,7 @@ import { avatarSrc } from '@/theme'
 const props = defineProps({
   steps: {
     type: Array,
-    default: () => ['🐾 正在收集你的财务数据', '🤔 Anon 正在分析', '✍️ 整理建议中…'],
+    default: () => ['♪ 正在收集你的财务数据', '🤔 Anon 正在分析', '✍️ 整理建议中…'],
   },
   intervalMs: { type: Number, default: 2500 },
   cancelable: { type: Boolean, default: true },

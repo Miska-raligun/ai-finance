@@ -34,7 +34,7 @@
             ¥{{ (g.current_progress || 0).toFixed(0) }} / ¥{{ g.target_amount.toFixed(0) }}
           </span>
         </div>
-        <IslandProgress
+        <StageProgress
           :current="g.current_progress || 0"
           :target="g.target_amount"
         />
@@ -182,16 +182,15 @@
       <div v-if="celebratingGoal" class="celebrate-overlay" @click="celebratingGoal = null">
         <div class="celebrate-card" @click.stop>
           <div class="celebrate-stars" aria-hidden="true">
-            <span>🎊</span><span>🎉</span><span>✨</span>
-            <span>🦌</span><span>🦊</span><span>🐢</span>
-            <span>🦋</span><span>🌟</span><span>🎉</span>
+            <span v-for="(symbol, i) in '♪✦♫✧♪✦♫✧♪'" :key="i">{{ symbol }}</span>
           </div>
-          <div class="celebrate-title">🎉 攒满啦！</div>
+          <img class="celebrate-avatar" :src="avatarSrc" alt="">
+          <div class="celebrate-title">攒满啦！</div>
           <div class="celebrate-goal">「{{ celebratingGoal.name }}」</div>
           <div class="celebrate-amount">
             ¥{{ celebratingGoal.target_amount.toFixed(0) }}
           </div>
-          <div class="celebrate-hint">小岛上的伙伴们都到齐了 🐾</div>
+          <div class="celebrate-hint">这首安可曲，送给坚持到最后的你 ♪</div>
           <el-button type="primary" round @click="celebratingGoal = null">
             收下这份喜悦
           </el-button>
@@ -232,7 +231,8 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { useInvestmentStore } from '@/stores/investment'
 import { useUserStore } from '@/stores/user'
 import EmptyHint from '@/components/EmptyHint.vue'
-import IslandProgress from '@/components/IslandProgress.vue'
+import { avatarSrc } from '@/theme'
+import StageProgress from '@/components/StageProgress.vue'
 
 // 移动端弹窗用 fullscreen，避免 520px 在小屏溢出 + 内部长 markdown 滚动卡
 const _mq = window.matchMedia('(max-width: 768px)')
@@ -627,14 +627,23 @@ function renderMarkdown(md) {
   position: relative;
   width: min(360px, calc(100vw - 36px));
   padding: 28px 28px 20px;
-  background: linear-gradient(180deg, #fff6d0 0%, #ffe6a8 60%, #fff 100%);
-  border: 3px solid #f5c31c;
-  border-radius: 32px 28px 36px 30px / 30px 36px 28px 32px;
+  background: linear-gradient(var(--color-primary-light), var(--color-surface) 60%);
+  border: 1px solid var(--color-border-light);
+  border-radius: 24px;
+  overflow-wrap: anywhere;
   box-shadow: 0 16px 48px rgba(0,0,0,0.25);
   text-align: center;
   overflow: visible;
 }
+.celebrate-avatar {
+  width: 76px;
+  height: 76px;
+  border: 3px solid var(--color-surface);
+  border-radius: 50%;
+  margin-bottom: 8px;
+}
 .celebrate-stars {
+  color: var(--color-primary);
   position: absolute;
   inset: -10px;
   pointer-events: none;
@@ -661,7 +670,7 @@ function renderMarkdown(md) {
 }
 .celebrate-title {
   font-size: 22px; font-weight: 900;
-  color: #8c5b00;
+  color: var(--color-text-strong);
   margin-bottom: 6px;
   letter-spacing: 0.05em;
 }
@@ -674,14 +683,13 @@ function renderMarkdown(md) {
 .celebrate-amount {
   font-size: 30px;
   font-weight: 900;
-  color: #c0871c;
+  color: var(--color-primary);
   font-variant-numeric: tabular-nums;
   margin-bottom: 6px;
-  text-shadow: 0 2px 0 rgba(255,255,255,0.7);
 }
 .celebrate-hint {
-  font-size: 12px;
-  color: var(--color-text-muted);
+  font-size: 14px;
+  color: var(--color-text);
   margin-bottom: 18px;
 }
 

@@ -18,7 +18,7 @@
     <div v-if="loading" class="sk-loading">加载中…</div>
     <EmptyHint
       v-else-if="!hasData"
-      kind="island"
+      kind="stage"
       title="本月还没有现金流"
       hint="先在「聊天记账」里记上几笔，桑基图就会显示资金的来去。"
     />

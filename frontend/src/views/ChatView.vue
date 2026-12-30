@@ -141,11 +141,10 @@
         v-for="q in quickActions"
         :key="q.label"
         class="quick-card"
-        :style="{ '--accent': q.color }"
         :disabled="loading"
         @click="sendQuick(q.text)"
       >
-        <img :src="q.avatar" class="quick-avatar" alt="" aria-hidden="true">
+        <AppIcon :name="q.icon" class="quick-icon" />
         <span class="quick-text">{{ q.label }}</span>
       </button>
     </div>
@@ -203,26 +202,19 @@ import PendingGoalCard from '@/components/PendingGoalCard.vue'
 import ChatText from '@/components/ChatText.vue'
 import { askAnon } from '@/utils/chatJob'
 import { usePendingCards } from '@/composables/usePendingCards'
-import iconBunny from '@/assets/decor/avatars/bunny.svg'
-import iconShiba from '@/assets/decor/avatars/shiba.svg'
-import iconOwl from '@/assets/decor/avatars/owl.svg'
-import iconBeaver from '@/assets/decor/avatars/beaver.svg'
+import AppIcon from '@/components/AppIcon.vue'
 
 const userStore = useUserStore()
 const categoryStore = useCategoryStore()
 const chatStore = useChatStore()
 const { confirmAsset, confirmGoal } = usePendingCards()
 
-// 动物建议卡：每个角色对应一个常用咨询场景
+// 快捷咨询
 const quickActions = [
-  { label: '本月分析',  text: '分析一下我本月的财务状况',
-    avatar: iconBeaver, color: '#fef3c7' },
-  { label: '推荐预算',  text: '根据我的消费习惯帮我推荐合适的预算',
-    avatar: iconOwl,    color: '#e6f9f6' },
-  { label: '预算余额',  text: '查询本月各分类预算余额',
-    avatar: iconShiba,  color: '#fde4e4' },
-  { label: '存钱建议',  text: '给我一个本月可以省下更多钱的小建议',
-    avatar: iconBunny,  color: '#fce7f3' },
+  { label: '本月分析',  text: '分析一下我本月的财务状况', icon: 'reports' },
+  { label: '推荐预算',  text: '根据我的消费习惯帮我推荐合适的预算', icon: 'config' },
+  { label: '预算余额',  text: '查询本月各分类预算余额', icon: 'ledger' },
+  { label: '存钱建议',  text: '给我一个本月可以省下更多钱的小建议', icon: 'investment' },
 ]
 function sendQuick(text) {
   userInput.value = text
@@ -499,7 +491,7 @@ onActivated(() => {
 .card-label { color: var(--color-text-muted); }
 .card-value { color: var(--color-text); text-align: right; }
 
-/* 快捷操作 — 动物建议卡片 */
+/* 快捷操作 — 咨询卡片 */
 .quick-actions {
   display: flex;
   gap: 10px;
@@ -523,7 +515,7 @@ onActivated(() => {
 }
 .quick-card:hover:not(:disabled) { border-color: var(--color-primary); }
 .quick-card:disabled { opacity: .5; cursor: not-allowed; }
-.quick-avatar { width: 26px; height: 26px; padding: 2px; background: var(--accent); border-radius: 50%; }
+.quick-icon { color: var(--color-primary); width: 26px; height: 26px; padding: 4px; box-sizing: border-box; background: var(--color-primary-light); border-radius: 50%; }
 .quick-text { font-size: 13px; font-weight: 600; }
 /* 图片消息 */
 .bubble-retry-btn {

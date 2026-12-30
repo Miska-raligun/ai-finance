@@ -31,7 +31,7 @@
       <AiThinking
         v-if="store.computing"
         :steps="[
-          '🐾 正在汇总你的真实财务数据',
+          '♪ 正在汇总你的真实财务数据',
           '🩺 Anon 在打健康分',
           '✍️ 整理四维体检报告…',
         ]"
@@ -71,7 +71,7 @@
 
       <EmptyHint
         v-else
-        kind="island"
+        kind="stage"
         title="还没有这个月的体检"
         hint="选个月份点「开始体检」，Anon 会根据你的储蓄率、预算、应急金和消费结构打个分。"
       />

@@ -1,23 +1,8 @@
 <template>
   <div class="empty-hint" role="status">
-    <!-- 装饰 SVG：小岛 + 椰子树 + 信封三选一，从 kind prop 决定 -->
-    <svg v-if="kind === 'island'" class="empty-art" viewBox="0 0 200 140" aria-hidden="true">
-      <!-- 海 -->
-      <ellipse cx="100" cy="120" rx="90" ry="10" fill="#19c8b9" opacity="0.25"/>
-      <!-- 小岛沙地 -->
-      <ellipse cx="100" cy="110" rx="60" ry="14" fill="#f7cd67"/>
-      <!-- 棕榈树干 -->
-      <path d="M97 96 Q 95 80 100 65" stroke="#794f27" stroke-width="5" fill="none" stroke-linecap="round"/>
-      <!-- 叶子 -->
-      <ellipse cx="92" cy="62" rx="14" ry="6" fill="#6fba2c" transform="rotate(-25 92 62)"/>
-      <ellipse cx="108" cy="62" rx="14" ry="6" fill="#82d23e" transform="rotate(25 108 62)"/>
-      <ellipse cx="100" cy="55" rx="13" ry="6" fill="#86d67a"/>
-      <!-- 椰子 -->
-      <circle cx="98" cy="68" r="2.5" fill="#794f27"/>
-      <!-- 几只小海鸟 -->
-      <path d="M30 40 q 4 -3 8 0 q 4 -3 8 0" stroke="#9f927d" stroke-width="1.5" fill="none" stroke-linecap="round"/>
-      <path d="M150 32 q 3 -2 6 0 q 3 -2 6 0" stroke="#9f927d" stroke-width="1.5" fill="none" stroke-linecap="round"/>
-    </svg>
+    <div v-if="kind === 'stage'" class="empty-stage" aria-hidden="true">
+      <span>♫</span><img :src="avatarSrc" alt=""><span>✦</span>
+    </div>
 
     <svg v-else-if="kind === 'letter'" class="empty-art" viewBox="0 0 200 140" aria-hidden="true">
       <!-- 信封 -->
@@ -27,8 +12,7 @@
       <!-- 心形封口 -->
       <path d="M100 85 q -6 -7 -12 -2 q -6 5 0 10 q 4 4 12 8 q 8 -4 12 -8 q 6 -5 0 -10 q -6 -5 -12 2 Z"
             fill="#fc736d" stroke="#c94444" stroke-width="1.5"/>
-      <!-- 飞过的小鸟 -->
-      <path d="M30 30 q 4 -3 8 0 q 4 -3 8 0" stroke="#9f927d" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+      <text x="26" y="40" font-size="22" fill="var(--color-primary)">♪</text>
     </svg>
 
     <svg v-else-if="kind === 'coin'" class="empty-art" viewBox="0 0 200 140" aria-hidden="true">
@@ -77,9 +61,11 @@
 </template>
 
 <script setup>
+import { avatarSrc } from '@/theme'
+
 defineProps({
-  // 'island' | 'letter' | 'coin' | 'tent'
-  kind: { type: String, default: 'island' },
+  // 'stage' | 'letter' | 'coin' | 'tent'
+  kind: { type: String, default: 'stage' },
   title: { type: String, default: '这里还空着' },
   hint: { type: String, default: '' },
 })
@@ -93,6 +79,19 @@ defineProps({
   gap: 14px;
   padding: 28px 16px 32px;
   text-align: center;
+}
+.empty-stage {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--color-primary);
+  font-size: 22px;
+}
+.empty-stage img {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 5px var(--color-primary-light);
 }
 .empty-art {
   width: 200px;

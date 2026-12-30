@@ -11,7 +11,7 @@
     <!-- 本月成就 / 警示 banner —— 数据驱动 -->
     <transition name="badge">
       <div v-if="banner" :class="['ledger-banner', banner.level]">
-        <img :src="banner.avatar" class="banner-avatar" alt="" aria-hidden="true">
+        <img :src="avatarSrc" class="banner-avatar" alt="" aria-hidden="true">
         <div class="banner-body">
           <div class="banner-title">{{ banner.title }}</div>
           <div v-if="banner.detail" class="banner-detail">{{ banner.detail }}</div>
@@ -74,10 +74,7 @@ import ImportButton from '@/components/ImportButton.vue'
 import { useUserStore } from '@/stores/user'
 import { useCategoryStore } from '@/stores/categories'
 import api from '@/api'
-import iconBeaver from '@/assets/decor/avatars/beaver.svg'
-import iconShiba from '@/assets/decor/avatars/shiba.svg'
-import iconFox from '@/assets/decor/avatars/fox.svg'
-import iconOwl from '@/assets/decor/avatars/owl.svg'
+import { avatarSrc } from '@/theme'
 
 const ChartPanel = defineAsyncComponent(() => import('@/components/ChartPanel.vue'))
 const RecurringRules = defineAsyncComponent(() => import('@/components/RecurringRules.vue'))
@@ -132,7 +129,6 @@ async function computeBanner(stats = loadMonthlyStats()) {
     if (over) {
       banner.value = {
         level: 'over',
-        avatar: iconFox,
         title: `🚨 「${over.category}」超预算了！`,
         detail: `本月预算 ¥${over.amount}，已花 ¥${over.spent.toFixed(2)}（${over.pct.toFixed(0)}%），超出 ¥${(over.spent - over.amount).toFixed(2)}`,
       }
@@ -141,7 +137,6 @@ async function computeBanner(stats = loadMonthlyStats()) {
     if (warn) {
       banner.value = {
         level: 'warn',
-        avatar: iconBeaver,
         title: `⚠️ 「${warn.category}」已用 ${warn.pct.toFixed(0)}%`,
         detail: `本月预算 ¥${warn.amount}，已花 ¥${warn.spent.toFixed(2)}，剩 ¥${(warn.amount - warn.spent).toFixed(2)}`,
       }
@@ -154,7 +149,6 @@ async function computeBanner(stats = loadMonthlyStats()) {
       const savedPct = Math.abs(expense.change_pct).toFixed(0)
       banner.value = {
         level: 'good',
-        avatar: iconShiba,
         title: `🎉 本月支出比上月省了 ${savedPct}%`,
         detail: `已支出 ¥${expense.current.toFixed(2)}（上月 ¥${expense.previous.toFixed(2)}），继续保持～`,
       }
@@ -166,8 +160,7 @@ async function computeBanner(stats = loadMonthlyStats()) {
     if (balance && balance.current > 0) {
       banner.value = {
         level: 'info',
-        avatar: iconOwl,
-        title: `🌱 本月净结余 +¥${balance.current.toFixed(2)}`,
+        title: `♪ 本月净结余 +¥${balance.current.toFixed(2)}`,
         detail: '收支健康，记得按时设置预算 / 调整目标。',
       }
       return
@@ -224,35 +217,16 @@ onDeactivated(() => {
   gap: 14px;
   padding: 12px 18px;
   border-radius: 16px;
-  border: 2px solid transparent;
-  box-shadow: 0 3px 0 0 var(--shadow-anchor-light);
-  font-family: inherit;
+  --tone: var(--color-primary);
+  border: 1px solid var(--color-border-light);
+  border-left: 4px solid var(--tone);
+  background: var(--color-surface);
+  background: linear-gradient(110deg, color-mix(in srgb, var(--tone) 10%, var(--color-surface)), var(--color-surface));
+  color: var(--color-text-strong);
 }
-.ledger-banner.over {
-  background: #fde4e4;
-  border-color: var(--color-error);
-  color: var(--color-error-active);
-  animation: banner-pulse 1.6s ease-in-out infinite;
-}
-.ledger-banner.warn {
-  background: #fef3c7;
-  border-color: var(--color-warning);
-  color: #92580d;
-}
-.ledger-banner.good {
-  background: #e8f5d8;
-  border-color: var(--color-success);
-  color: var(--color-success-active);
-}
-.ledger-banner.info {
-  background: var(--color-primary-light);
-  border-color: var(--color-primary);
-  color: var(--color-primary-dark);
-}
-@keyframes banner-pulse {
-  0%, 100% { box-shadow: 0 3px 0 0 var(--shadow-anchor-light); }
-  50%      { box-shadow: 0 3px 0 0 var(--shadow-anchor-light), 0 0 0 4px rgba(224, 90, 90, 0.18); }
-}
+.ledger-banner.over { --tone: var(--color-error); }
+.ledger-banner.warn { --tone: var(--color-warning); }
+.ledger-banner.good { --tone: var(--color-success); }
 .banner-avatar {
   width: 42px;
   height: 42px;

@@ -11,7 +11,6 @@
         <img class="anon" :src="anon.full" fetchpriority="high" alt="千早爱音">
       </picture>
       <div class="dialogue">
-        <span class="name">千早爱音</span>
         <p class="speech" aria-live="polite"><span v-for="line in lines" :key="line">{{ line }}</span></p>
         <router-link to="/chat" class="talk">和爱音聊聊<AppIcon name="arrow" /></router-link>
       </div>
@@ -205,29 +204,7 @@ h1 svg { color: var(--color-primary); width: 1.1em; height: 1.1em; vertical-alig
   border-radius: 0 0 20px 0;
   z-index: -1;
 }
-.dialogue { padding: 2.5cqw 0 6.2cqw 3cqw; max-width: 48%; }
-.name {
-  display: inline-block;
-  position: relative;
-  transform: rotate(-6deg);
-  font-weight: 850;
-  font-size: clamp(17px, 2.6cqw, 34px);
-  padding: .16em 1em;
-  letter-spacing: .08em;
-  background: var(--stage-label, linear-gradient(105deg,#e3426b,#d63062));
-  color: white;
-}
-.name::before, .name::after {
-  content: "";
-  position: absolute;
-  width: 32%;
-  height: 41%;
-  background: #f2d7b7cb;
-  top: -8%;
-  left: -13%;
-  transform: rotate(-14deg);
-}
-.name::after { left: 83%; top: 70%; transform: rotate(-20deg); }
+.dialogue { padding: 3cqw 0 3cqw 3cqw; max-width: 48%; }
 .speech {
   position: relative;
   background: #fffcfd;
@@ -333,7 +310,6 @@ nav { display: grid; grid-template-columns: repeat(auto-fit,minmax(18%,1fr)); ga
   .stage { min-height: 64cqw; overflow: hidden; background-size: auto 100%, cover; }
   .anon { width: 96%; right: -18%; }
   .dialogue { max-width: 52%; padding: 4cqw 0 5cqw 3cqw; }
-  .name { font-size: 4.4cqw; }
   .speech { font-size: clamp(13px,3.8cqw,18px); border-width: 1.5px; border-radius: 16px; padding: .68em; margin: 3cqw 0; }
   .talk { font-size: 13px; padding: .4em .85em; border-width: 1.5px; gap: 3px; }
   .talk svg { width: 16px; }
