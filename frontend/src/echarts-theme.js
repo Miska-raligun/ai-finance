@@ -1,20 +1,20 @@
 // 保留现有主题名，供各图表通过 charts.js 统一注册。
 export const ANIMAL_ECHARTS_THEME = {
   color: [
-    '#08796d', '#f8a6b2', '#f7cd67', '#82d5bb', '#b77dee',
+    '#e05380', '#3388bb', '#f7cd67', '#82d5bb', '#b77dee',
     '#889df0', '#e59266', '#8ac68a', '#fc736d', '#d1da49',
   ],
   backgroundColor: 'transparent',
   textStyle: {
     fontFamily: "'Nunito', 'Noto Sans SC', sans-serif",
-    color: '#304653',
+    color: '#292a43',
   },
   title: {
-    textStyle: { color: '#142e39', fontWeight: 700, fontFamily: "'Nunito', 'Noto Sans SC', sans-serif" },
+    textStyle: { color: '#171931', fontWeight: 700, fontFamily: "'Nunito', 'Noto Sans SC', sans-serif" },
     subtextStyle: { color: '#627483' },
   },
   legend: {
-    textStyle: { color: '#304653', fontFamily: "'Nunito', 'Noto Sans SC', sans-serif" },
+    textStyle: { color: '#292a43', fontFamily: "'Nunito', 'Noto Sans SC', sans-serif" },
     itemGap: 14,
   },
   tooltip: {
@@ -22,14 +22,14 @@ export const ANIMAL_ECHARTS_THEME = {
     borderColor: '#c8d6dc',
     borderWidth: 1.5,
     padding: [10, 14],
-    textStyle: { color: '#304653', fontWeight: 600, fontFamily: "'Nunito', 'Noto Sans SC', sans-serif" },
+    textStyle: { color: '#292a43', fontWeight: 600, fontFamily: "'Nunito', 'Noto Sans SC', sans-serif" },
     extraCssText: 'border-radius: 14px; box-shadow: 0 4px 12px rgba(107,92,67,0.18);',
   },
   // 直角坐标轴
   categoryAxis: {
     axisLine: { lineStyle: { color: '#c8d6dc' } },
     axisTick: { lineStyle: { color: '#c8d6dc' } },
-    axisLabel: { color: '#304653', fontWeight: 600 },
+    axisLabel: { color: '#292a43', fontWeight: 600 },
     splitLine: { lineStyle: { color: '#dfe8eb', type: 'dashed' } },
     splitArea: { areaStyle: { color: ['transparent', 'rgba(237,243,244,0.4)'] } },
   },
@@ -62,11 +62,11 @@ export const ANIMAL_ECHARTS_THEME = {
     backgroundColor: 'rgba(237,243,244,0.3)',
     fillerColor: 'rgba(25,200,185,0.15)',
     borderColor: '#c8d6dc',
-    handleStyle: { color: '#08796d' },
-    textStyle: { color: '#304653' },
+    handleStyle: { color: '#e05380' },
+    textStyle: { color: '#292a43' },
   },
   toolbox: {
     iconStyle: { borderColor: '#627483' },
-    emphasis: { iconStyle: { borderColor: '#056259' } },
+    emphasis: { iconStyle: { borderColor: '#c12b5a' } },
   },
 }

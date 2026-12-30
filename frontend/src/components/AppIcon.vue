@@ -8,6 +8,10 @@
 <script setup>
 defineProps({ name: { type: String, required: true } })
 const paths = {
+  sun: 'M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4',
+  moon: 'M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z',
+  bag: 'M4 8h16l1 13H3ZM8 10V7a4 4 0 1 1 8 0v3',
+  clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM12 6v6l4 2',
   home: 'M3 10 12 3l9 7v9q0 2-2 2h-5v-7h-4v7H5q-2 0-2-2Z',
   chat: 'M4 17a9 9 0 1 1 4 3l-5 1Z M8 12h.1m3.9 0h.1m3.9 0h.1',
   ledger: 'M20 9V7H6a2 2 0 0 1 0-4h12v4M4 5v13q0 2 2 2h14v-4m1-5h-5a2.5 2.5 0 0 0 0 5h5Z',

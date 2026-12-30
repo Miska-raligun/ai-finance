@@ -4,8 +4,8 @@
     <!-- PC 侧边栏 -->
     <el-aside v-if="!isMobile && !isBare" width="220px" class="app-aside">
       <router-link class="brand" to="/home" title="回到首页">
-        <span class="brand-mark"><AppIcon name="ledger" /></span>
-        <span class="brand-name">Anon 记账</span>
+        <img src="/pick.svg" width="45" height="45" alt="">
+        <span class="brand-name">Anon<small>FINANCE</small></span>
       </router-link>
       <nav class="side-nav" aria-label="主导航">
         <router-link to="/home" class="nav-item" :class="{ active: route.path === '/home' }" :aria-current="route.path === '/home' ? 'page' : null">
@@ -36,7 +36,7 @@
       <div class="side-mid">
         <div class="side-tip">
           <img
-            src="/favicon.ico"
+            src="@/assets/decor/anon-face.webp"
             class="side-tip-avatar"
             :class="{ 'is-loading': tipLoading }"
             alt="点击换一句"
@@ -85,8 +85,8 @@
     >
       <div class="app-aside drawer-inner">
         <div class="brand">
-          <span class="brand-mark"><AppIcon name="ledger" /></span>
-          <span class="brand-name">Anon 记账</span>
+          <img src="/pick.svg" width="45" height="45" alt="">
+          <span class="brand-name">Anon<small>FINANCE</small></span>
         </div>
         <nav class="side-nav">
           <router-link to="/home" class="nav-item" :class="{ active: route.path === '/home' }" @click="showDrawer=false">
@@ -115,7 +115,7 @@
         <!-- 中间装饰：与 PC sidebar 一致 -->
         <div class="side-mid" aria-hidden="true">
           <div class="side-tip">
-            <img src="/favicon.ico" class="side-tip-avatar" alt="" @click="refreshTip">
+            <img src="@/assets/decor/anon-face.webp" class="side-tip-avatar" alt="" @click="refreshTip">
             <div class="side-tip-bubble">
               <div class="side-tip-text">{{ tip }}</div>
             </div>
@@ -263,7 +263,7 @@ const topbarTitle = computed(() => {
     '/reports': '月度报告',
     '/admin': '用户管理',
   }
-  return map[route.path] || '智能记账'
+  return map[route.path] || 'Anon Finance'
 })
 
 const showConfig = ref(false)
@@ -448,22 +448,24 @@ if (typeof window !== 'undefined') {
 /* 默认配色与组件令牌 */
 :root {
   /* 背景 / 表面 */
-  --color-bg: #f4f7f8;
+  --anon-pink: #ff8899;
+  --anon-blue: #3388bb;
+  --color-bg: #fff9fb;
   --color-surface: #fff;
-  --color-surface-2: #edf3f4;
+  --color-surface-2: #f8f5f9;
   /* 文字 */
-  --color-text: #304653;
-  --color-text-strong: #142e39;
-  --color-text-muted: #627483;
-  --color-text-disabled: #788b95;
-  /* 薄荷青强调 */
-  --color-primary: #08796d;
-  --color-primary-dark: #056259;
-  --color-primary-hover: #096b61;
-  --color-primary-light: #e1f4ef;
-  /* 沙边 */
-  --color-border: #c8d6dc;
-  --color-border-light: #dfe8eb;
+  --color-text: #292a43;
+  --color-text-strong: #171931;
+  --color-text-muted: #706e82;
+  --color-text-disabled: #848196;
+  /* 爱音粉 */
+  --color-primary: #d12f60;
+  --color-primary-dark: #b81f50;
+  --color-primary-hover: #bf2858;
+  --color-primary-light: #ffe7ef;
+  /* 分隔线 */
+  --color-border: #dcd9e3;
+  --color-border-light: #ebe6ee;
   /* 状态色（动森色板） */
   --color-success: #6fba2c;
   --color-success-active: #5a9e1e;
@@ -477,11 +479,11 @@ if (typeof window !== 'undefined') {
   --color-up: #DC2626;
   --color-down: #15803D;
   /* 3D 偏移阴影锚色 */
-  --shadow-anchor: #bdaea0;
-  --shadow-anchor-light: #dfe8eb;
+  --shadow-anchor: #e5d7df;
+  --shadow-anchor-light: #ebe6ee;
   /* 卡片柔阴影 */
-  --shadow-card: 0 3px 12px rgb(22 55 65 / 4%);
-  --shadow-card-hover: 0 8px 24px rgb(22 55 65 / 10%);
+  --shadow-card: 0 3px 12px rgb(76 34 66 / 4%);
+  --shadow-card-hover: 0 8px 24px rgb(76 34 66 / 10%);
   /* 圆角 */
   --radius-pill: 50px;
   --radius-card: 16px;
@@ -493,10 +495,10 @@ if (typeof window !== 'undefined') {
 
   /* === 映射到 Element Plus 内部 CSS 变量，避免逐组件 override === */
   --el-color-primary: var(--color-primary);
-  --el-color-primary-light-3: #40998e;
-  --el-color-primary-light-5: #79bcb3;
-  --el-color-primary-light-7: #acd9d3;
-  --el-color-primary-light-8: #cae7e3;
+  --el-color-primary-light-3: #e95880;
+  --el-color-primary-light-5: #f180a2;
+  --el-color-primary-light-7: #f7b2c5;
+  --el-color-primary-light-8: #fbd3df;
   --el-color-primary-light-9: var(--color-primary-light);
   --el-color-primary-dark-2: var(--color-primary-dark);
   --el-color-success: var(--color-success);
@@ -509,7 +511,7 @@ if (typeof window !== 'undefined') {
   --el-text-color-placeholder: var(--color-text-disabled);
   --el-border-color: var(--color-border);
   --el-border-color-light: var(--color-border-light);
-  --el-border-color-lighter: #e7edef;
+  --el-border-color-lighter: #f0ecf2;
   --el-bg-color: var(--color-surface);
   --el-bg-color-page: var(--color-bg);
   --el-bg-color-overlay: var(--color-surface);
@@ -586,14 +588,29 @@ body {
   font-size: 19px;
   text-decoration: none;
 }
-.brand-mark {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 12px;
-  background: var(--color-primary);
-  color: var(--on-primary, white);
+.brand-name {
+  font-size: 34px;
+  font-weight: 900;
+  line-height: 1;
+  transform: skew(-10deg);
+}
+.brand-name small {
+  display: block;
+  font-size: 10px;
+  margin: 4px 0 0 4px;
+  letter-spacing: .46em;
+  transform: skew(10deg);
+}
+.el-main .page-title::after, .home-page h2::after {
+  content: "";
+  display: inline-block;
+  width: 5px;
+  height: .8em;
+  margin-left: 15px;
+  background: var(--anon-pink);
+  box-shadow: 8px 0 var(--anon-blue);
+  transform: skew(-24deg);
+  border-radius: 2px;
 }
 .side-nav, .side-actions {
   display: grid;

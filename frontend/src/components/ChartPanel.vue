@@ -118,9 +118,9 @@ const balanceChangePct = ref(null)
 // 涨/跌幅卡片用：先取绝对值（正负号由相邻箭头 ↑↓ 表达），再走全站统一的金额千分位格式化。
 const fmtNum = v => fmtMoney(Math.abs(v))
 
-// Animal Island 主色 + NookPhone 13 色调色板
-const PRIMARY = '#19c8b9'
-const PALETTE = ['#19c8b9','#f8a6b2','#f7cd67','#82d5bb','#b77dee','#889df0','#e59266','#8ac68a','#fc736d','#d1da49']
+// 粉蓝图表配色
+const PRIMARY = '#e05380'
+const PALETTE = ['#e05380','#3388bb','#f7cd67','#82d5bb','#b77dee','#889df0','#e59266','#8ac68a','#fc736d','#d1da49']
 
 function showAll() {
   mode.value = 'year'

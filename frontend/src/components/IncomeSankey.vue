@@ -74,7 +74,7 @@ const hasData = computed(() => totalIncome.value > 0 || totalExpense.value > 0)
 // 节点 / 链接构造：
 //   收入分类 → 总现金池 → 支出分类 + (结余/赤字)
 const option = computed(() => {
-  const PALETTE = ['#19c8b9', '#f8a6b2', '#f7cd67', '#82d5bb', '#b77dee',
+  const PALETTE = ['#e05380', '#3388bb', '#f7cd67', '#82d5bb', '#b77dee',
                    '#889df0', '#e59266', '#8ac68a', '#fc736d', '#d1da49']
   const POOL = '现金池'
   const SURPLUS = '结余'
@@ -155,7 +155,7 @@ const option = computed(() => {
         focus: 'adjacency',
         label: {
           show: true,
-          color: '#725d42',
+          color: '#292a43',
           fontWeight: 700,
           fontSize: isMobile.value ? 11 : 12,
           formatter: (p) => p.name.replace(/\s+$/, ''),

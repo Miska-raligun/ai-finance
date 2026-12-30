@@ -2,8 +2,8 @@
   <div class="login-page">
     <section class="login-card">
       <div class="intro">
-        <strong>Anon 记账</strong>
-        <p>从一笔收支开始，<br>看清每月的生活。 </p>
+        <strong>Anon Finance</strong>
+        <p>今天的账，交给爱音吧♪</p>
       </div>
       <div class="form-pane">
         <h1>{{ isRegister ? '创建账号' : '欢迎回来' }}</h1>
@@ -206,20 +206,26 @@ async function onRegister() {
   border-radius: 24px;
 }
 .intro {
-  padding: 44px;
-  background: linear-gradient(#104a4c 28%, transparent 70%), url('@/assets/decor/lake.svg') 68% bottom / auto 72% no-repeat, #104a4c;
-  color: white;
-  font-size: 19px;
+  padding: 44px 30px;
+  background: url('@/assets/decor/anon.webp') 58% bottom / auto 67% no-repeat,
+              url('@/assets/decor/stage.svg') center / cover, #ffe4eb;
+  color: #171931;
+  text-align: center;
 }
-.intro p { font-size: 28px; font-weight: 700; line-height: 1.55; }
+.intro strong { font-size: 34px; font-weight: 900; font-style: italic; }
+.intro p { font-size: 19px; font-weight: 700; margin-top: 8px; }
 .form-pane { padding: 52px; min-width: 0; min-height: 510px; }
 h1 { color: var(--color-text-strong); font-size: 26px; margin: 0 0 28px; }
 @media (max-width: 740px) {
   .login-card { grid-template-columns: 1fr; max-width: 420px; }
   .intro {
-    padding: 28px;
-    background: linear-gradient(90deg,#104a4c 16%,transparent 80%),url('@/assets/decor/lake.svg') right center / auto 100% no-repeat, #104a4c;
+    padding: 42px 14px;
+    text-align: left;
+    background-image: url('@/assets/decor/anon-small.webp'), url('@/assets/decor/stage.svg');
+    background-size: auto 100%, cover;
+    background-position: right -38px bottom, center;
   }
+  .intro strong { font-size: clamp(16px, 5vw, 24px); }
   .intro p { display: none; }
   .form-pane { padding: 26px; min-height: 405px; }
   h1 { font-size: 22px; margin-bottom: 18px; }

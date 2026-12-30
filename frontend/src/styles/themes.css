@@ -1,6 +1,6 @@
 /* ===========================================================================
  * 主题色板预设。
- * 默认是 Animal Island 湖绿（定义在 App.vue :root 里）。
+ * 默认是 爱音粉（定义在 App.vue :root 里）。
  * 这里仅覆盖 :root 变量，body[data-theme="xxx"] 选择器激活。
  * ========================================================================= */
 
@@ -12,32 +12,32 @@ body[data-theme] {
   --el-text-color-regular: var(--color-text);
 }
 
-/* —— 暗色主题（动森"晚上"）—— */
+/* —— 暗色主题（夜间舞台）—— */
 body[data-theme="dark"] {
-  --on-primary: #113630;
-  --color-bg: #2b2118;
-  --color-surface: #3d3028;
-  --color-surface-2: #4a3c32;
-  --color-text: #f0e3cf;
-  --color-text-strong: #ffd9a3;
-  --color-text-muted: #b5a48e;
-  --color-text-disabled: #7a6a55;
+  --on-primary: #331526;
+  --color-bg: #191926;
+  --color-surface: #242438;
+  --color-surface-2: #313149;
+  --color-text: #f3f0ff;
+  --color-text-strong: #fff8fb;
+  --color-text-muted: #c3bdd4;
+  --color-text-disabled: #9991ac;
 
-  --color-primary: #5fe3d3;
-  --color-primary-dark: #38c9b8;
-  --color-primary-hover: #82eadc;
-  --color-primary-light: rgba(95, 227, 211, 0.18);
+  --color-primary: #ff95ad;
+  --color-primary-dark: #ffadc2;
+  --color-primary-hover: #ffbacb;
+  --color-primary-light: rgba(255, 136, 153, .16);
 
-  --color-border: #5c4a3c;
-  --color-border-light: #4a3c32;
+  --color-border: #494961;
+  --color-border-light: #313149;
 
   --color-success: #82d23e;
   --color-warning: #ffd33d;
   --color-error: #ff7676;
   --color-focus: #ffd33d;
 
-  --shadow-anchor: #1a130d;
-  --shadow-anchor-light: #2b2118;
+  --shadow-anchor: #161622;
+  --shadow-anchor-light: #191926;
   --shadow-card: 0 4px 12px rgba(0, 0, 0, 0.4);
   --shadow-card-hover: 0 8px 24px rgba(0, 0, 0, 0.5);
 
@@ -56,7 +56,7 @@ body[data-theme="dark"] {
   --el-text-color-secondary: var(--color-text-muted);
   --el-border-color: var(--color-border);
   --el-border-color-light: var(--color-border-light);
-  --el-border-color-lighter: #4a3c32;
+  --el-border-color-lighter: #313149;
 }
 
 /* —— 春樱：粉嫩 —— */
