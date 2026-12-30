@@ -90,7 +90,7 @@ function chartColors() {
 import api from '@/api'
 import { fmtMoney } from '@/utils/format'
 import { use } from 'echarts/core'
-import VChart from 'vue-echarts'
+import VChart from '@/charts'
 import { PieChart, LineChart } from 'echarts/charts'
 import {
   TitleComponent,
@@ -102,7 +102,7 @@ import { CanvasRenderer } from 'echarts/renderers'
 
 use([PieChart, LineChart, TitleComponent, TooltipComponent, LegendComponent, GridComponent, CanvasRenderer])
 
-const props = defineProps({ refreshFlag: Number })
+const props = defineProps({ initialStats: Object, refreshFlag: Number })
 const mode = ref('month')
 const selectedTime = ref()
 const loading = ref(true)
@@ -118,9 +118,9 @@ const balanceChangePct = ref(null)
 // 涨/跌幅卡片用：先取绝对值（正负号由相邻箭头 ↑↓ 表达），再走全站统一的金额千分位格式化。
 const fmtNum = v => fmtMoney(Math.abs(v))
 
-// Animal Island 主色 + NookPhone 13 色调色板
-const PRIMARY = '#19c8b9'
-const PALETTE = ['#19c8b9','#f8a6b2','#f7cd67','#82d5bb','#b77dee','#889df0','#e59266','#8ac68a','#fc736d','#d1da49']
+// 粉蓝图表配色
+const PRIMARY = '#e05380'
+const PALETTE = ['#e05380','#3388bb','#f7cd67','#82d5bb','#b77dee','#889df0','#e59266','#8ac68a','#fc736d','#d1da49']
 
 function showAll() {
   mode.value = 'year'
@@ -138,6 +138,7 @@ const fetchChartData = async () => {
   }
 }
 
+let firstLoad = true
 const _doFetchChartData = async () => {
   totalIncome.value = 0
   totalExpense.value = 0
@@ -149,8 +150,13 @@ const _doFetchChartData = async () => {
   if (mode.value === 'month' && time) catParams.month = time
   else if (mode.value === 'year' && time) catParams.year = time
 
+  const stats = props.initialStats
+  const reuse = firstLoad && stats && stats.month === catParams.month && stats.version === props.refreshFlag
+  firstLoad = false
+  const request = async (path, initial) =>
+    (reuse && await initial) || api.get(path, { params: catParams })
   const requests = [
-    api.get('/api/stats/by-category', { params: catParams }),
+    request('/api/stats/by-category', stats?.categories),
     mode.value === 'month'
       ? api.get('/api/stats/daily', { params: { month: time } })
       : (time
@@ -159,7 +165,7 @@ const _doFetchChartData = async () => {
   ]
   // 月度环比 / 年度同比对比数据
   if (mode.value === 'month' && time) {
-    requests.push(api.get('/api/stats/comparison', { params: { month: time } }))
+    requests.push(request('/api/stats/comparison', stats?.comparison))
   } else if (mode.value === 'year' && time) {
     requests.push(api.get('/api/stats/comparison', { params: { year: time } }))
   }

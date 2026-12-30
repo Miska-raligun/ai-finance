@@ -4,7 +4,6 @@
     title="🩺 财务体检"
     :width="dialogWidth"
     append-to-body
-    @open="onOpen"
   >
     <div class="ck">
       <div class="ck-toolbar">
@@ -81,10 +80,10 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { ElMessage } from 'element-plus'
 import { use } from 'echarts/core'
-import VChart from 'vue-echarts'
+import VChart from '@/charts'
 import { GaugeChart, LineChart } from 'echarts/charts'
 import { GridComponent, TooltipComponent } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
@@ -119,6 +118,9 @@ function curMonth() {
 const month = ref(curMonth())
 const result = computed(() => store.current)
 const controller = ref(null)
+
+// 异步组件首次挂载时弹窗已经可见，不能只依赖 open 事件。
+watch(visible, open => { if (open) onOpen() }, { immediate: true })
 
 async function onOpen() {
   await Promise.all([

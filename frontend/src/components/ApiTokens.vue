@@ -4,7 +4,6 @@
     title="🔑 接入令牌"
     :width="dialogWidth"
     append-to-body
-    @open="load"
     @closed="reset"
   >
     <p class="intro">
@@ -91,7 +90,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api from '@/api'
 
@@ -117,6 +116,9 @@ const saving = ref(false)
 const created = ref(null)
 const blankForm = () => ({ name: '', scope: 'read', expires_days: 90, password: '' })
 const form = ref(blankForm())
+
+// 异步组件首次挂载时弹窗已经可见，不能只依赖 open 事件。
+watch(visible, open => { if (open) load() }, { immediate: true })
 
 async function load() {
   loading.value = true

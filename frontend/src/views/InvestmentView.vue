@@ -1,7 +1,7 @@
 <template>
   <div class="invest-page">
     <div class="page-header">
-      <h2 class="page-title">📈 投资理财</h2>
+      <h2 class="page-title">投资理财</h2>
       <div v-if="portfolio" class="summary-chips">
         <div class="chip animal-pop" :style="{ '--i': 0 }">
           <span class="chip-label">总市值</span>
@@ -242,11 +242,10 @@ async function refreshAll({ quotes = false } = {}) {
   }
 }
 
-onMounted(() => {
+onActivated(() => {
   if (!userStore.username) { router.push('/login'); return }
   refreshAll({ quotes: true })  // 进页面时刷一次行情
 })
-onActivated(() => refreshAll({ quotes: true }))  // 切回 tab 也刷
 watch(refreshCounter, () => {
   refreshAll({ quotes: false })
   rebalance.value = null  // 组合变了，旧的再平衡分析作废
@@ -273,7 +272,10 @@ watch(refreshCounter, () => {
   margin: 0;
 }
 .summary-chips {
-  display: flex;
+  order: 1;
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
   flex-wrap: wrap;
 }
@@ -281,11 +283,13 @@ watch(refreshCounter, () => {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
-  padding: 8px 14px;
+  padding: 16px;
+  flex-direction: column;
+  overflow-wrap: anywhere;
   box-shadow: var(--shadow-card);
   display: flex;
   gap: 8px;
-  align-items: center;
+  align-items: flex-start;
   font-size: 13px;
 }
 .chip-label { color: var(--color-text-muted); font-size: 12px; }
@@ -376,6 +380,8 @@ watch(refreshCounter, () => {
   }
   .col-left, .col-right { flex: none; width: 100%; }
 }
+
+@media (max-width: 1040px) { .summary-chips { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 
 /* 移动端：summary chips 改 2×2 网格，避免 4 个 chip 错落换行；
    chip 内部 label / value 改纵向排列让数字更醒目。 */

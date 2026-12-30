@@ -1,7 +1,7 @@
 <template>
   <div class="ledger-page">
     <div class="page-header">
-      <h2 class="page-title">📒 账本管理</h2>
+      <h2 class="page-title">账本管理</h2>
       <div class="page-header-actions">
         <ImportButton />
         <ExportMenu scope="ledger" />
@@ -48,7 +48,7 @@
         <BudgetAndCategoryPanel />
       </div>
       <div class="ledger-col-right animal-pop" :style="{ '--i': 2 }">
-        <ChartPanel :refresh-flag="categoryStore.refreshCounter" />
+        <ChartPanel :initial-stats="initialStats" :refresh-flag="categoryStore.refreshCounter" />
       </div>
     </div>
 
@@ -58,23 +58,19 @@
         <SpendCalendar :refresh-flag="categoryStore.refreshCounter" />
       </div>
       <div class="animal-pop" :style="{ '--i': 4 }">
-        <IncomeSankey :refresh-flag="categoryStore.refreshCounter" />
+        <IncomeSankey :initial-stats="initialStats" :refresh-flag="categoryStore.refreshCounter" />
       </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, onActivated, onMounted, onUnmounted } from 'vue'
+import { ref, onActivated, onDeactivated, defineAsyncComponent } from 'vue'
 import { useRouter } from 'vue-router'
 import RecordTable from '@/components/RecordTable.vue'
 import BudgetAndCategoryPanel from '@/components/BudgetAndCategoryPanel.vue'
-import ChartPanel from '@/components/ChartPanel.vue'
 import ExportMenu from '@/components/ExportMenu.vue'
 import ImportButton from '@/components/ImportButton.vue'
-import RecurringRules from '@/components/RecurringRules.vue'
-import SpendCalendar from '@/components/SpendCalendar.vue'
-import IncomeSankey from '@/components/IncomeSankey.vue'
 import { useUserStore } from '@/stores/user'
 import { useCategoryStore } from '@/stores/categories'
 import api from '@/api'
@@ -82,6 +78,11 @@ import iconBeaver from '@/assets/decor/avatars/beaver.svg'
 import iconShiba from '@/assets/decor/avatars/shiba.svg'
 import iconFox from '@/assets/decor/avatars/fox.svg'
 import iconOwl from '@/assets/decor/avatars/owl.svg'
+
+const ChartPanel = defineAsyncComponent(() => import('@/components/ChartPanel.vue'))
+const RecurringRules = defineAsyncComponent(() => import('@/components/RecurringRules.vue'))
+const SpendCalendar = defineAsyncComponent(() => import('@/components/SpendCalendar.vue'))
+const IncomeSankey = defineAsyncComponent(() => import('@/components/IncomeSankey.vue'))
 
 const activeTab = ref('expense')
 const router = useRouter()
@@ -93,13 +94,26 @@ const categoryStore = useCategoryStore()
 // 数据源：/api/stats/comparison（本月 vs 上月）+ /api/budgets + 本月支出
 const banner = ref(null)
 
-async function computeBanner() {
+// 在图表分包下载期间开始取数。仅首次挂载共享，切月份或改账后重新请求。
+function loadMonthlyStats() {
+  const month = new Date().toISOString().slice(0, 7)
+  const get = path => api.get(path, { params: { month }, silent: true }).catch(() => null)
+  return {
+    month,
+    version: categoryStore.refreshCounter,
+    categories: get('/api/stats/by-category'),
+    comparison: get('/api/stats/comparison'),
+  }
+}
+const initialStats = loadMonthlyStats()
+
+async function computeBanner(stats = loadMonthlyStats()) {
   try {
-    const month = new Date().toISOString().slice(0, 7)
+    const { month } = stats
     const [bRes, sRes, cRes] = await Promise.all([
       api.get('/api/budgets', { params: { month }, silent: true }).catch(() => null),
-      api.get('/api/stats/by-category', { params: { month }, silent: true }).catch(() => null),
-      api.get('/api/stats/comparison', { params: { month }, silent: true }).catch(() => null),
+      stats.categories,
+      stats.comparison,
     ])
     const budgets = bRes?.data || []
     const spendMap = {}
@@ -176,27 +190,28 @@ function bumpThrottled() {
   computeBanner()  // 数据可能变了，刷新成就 / 警示
 }
 
+// 首次挂载时，各子组件已主动取数，广播刷新会造成重复请求。
+let resumeTimer
 onActivated(() => {
-  bumpThrottled()
-  // 首次激活也算
-  if (!banner.value) computeBanner()
+  if (!userStore.username) { router.push('/login'); return }
+  if (!_lastBumpAt) {
+    _lastBumpAt = Date.now()
+    computeBanner(initialStats)
+  } else {
+    bumpThrottled()
+  }
+  document.addEventListener('visibilitychange', onVisibilityChange)
 })
 
 function onVisibilityChange() {
+  clearTimeout(resumeTimer)
   if (document.visibilityState === 'visible') {
-    // 切回前台时浏览器网络栈 / TCP 复用层可能仍在恢复，延迟 800ms 再发请求，
-    // 避免和 onActivated 同瞬触发的并发请求一起被 abort 弹"network error"。
-    setTimeout(bumpThrottled, 800)
+    resumeTimer = setTimeout(bumpThrottled, 800)
   }
 }
 
-onMounted(() => {
-  if (!userStore.username) router.push('/login')
-  document.addEventListener('visibilitychange', onVisibilityChange)
-  computeBanner()
-})
-
-onUnmounted(() => {
+onDeactivated(() => {
+  clearTimeout(resumeTimer)
   document.removeEventListener('visibilitychange', onVisibilityChange)
 })
 </script>
@@ -315,11 +330,12 @@ onUnmounted(() => {
   grid-template-columns: 1fr 1fr;
   gap: 20px;
 }
-@media (max-width: 900px) {
+@media (max-width: 1100px) {
   .ledger-viz-extra { grid-template-columns: 1fr; }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 1100px) {
+  .section-card { padding: 10px; }
   .ledger-layout {
     flex-direction: column;
   }

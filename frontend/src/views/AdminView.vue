@@ -1,5 +1,6 @@
 <template>
   <div class="admin-page">
+    <h2 class="page-title">用户管理</h2>
     <el-card>
       <template #header>
         <div class="usage-header">
@@ -60,7 +61,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onActivated } from 'vue'
+import { ref, onActivated } from 'vue'
 import api from '@/api'
 import { ElMessageBox, ElMessage } from 'element-plus'
 
@@ -111,13 +112,14 @@ async function deleteSelected() {
   fetchUsers()
 }
 
-onMounted(() => { fetchUsers(); fetchUsage() })
 onActivated(() => { fetchUsers(); fetchUsage() })
 </script>
 
 <style scoped>
-.admin-page { display: flex; flex-direction: column; padding: 18px; }
+.admin-page { display: flex; flex-direction: column; gap: 18px; }
 .usage-header {
+  gap: 8px;
+  flex-wrap: wrap;
   display: flex;
   justify-content: space-between;
   align-items: center;

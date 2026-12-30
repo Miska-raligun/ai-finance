@@ -11,6 +11,7 @@
         v-for="t in THEMES"
         :key="t.value"
         class="theme-card"
+        :aria-pressed="current === t.value"
         :class="{ active: current === t.value }"
         :style="t.preview"
         @click="apply(t.value)"
@@ -21,9 +22,9 @@
       </button>
     </div>
     <div class="theme-foot">
-      <el-checkbox v-model="auto" @change="onAutoChange" class="theme-auto-cb">
+      <el-checkbox :model-value="auto" @change="onAutoChange" class="theme-auto-cb">
         <span class="auto-label">
-          <span class="auto-title">按季节自动切换</span>
+          <span class="auto-title">按季节自动切换配色和爱音造型</span>
           <span class="auto-detail">3-5 春樱 · 6-8 夏海 · 9-11 秋叶 · 12-2 冬雪</span>
         </span>
       </el-checkbox>
@@ -32,7 +33,8 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
+import { current, auto, apply, onAutoChange } from '@/theme'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 
 const props = defineProps({ modelValue: Boolean })
 const emit = defineEmits(['update:modelValue', 'close'])
@@ -50,10 +52,10 @@ onBeforeUnmount(() => _mq.removeEventListener('change', _onMq))
 const dialogWidth = computed(() => isMobile.value ? 'calc(100vw - 32px)' : '480px')
 
 const THEMES = [
-  { value: 'default', emoji: '🌴', label: '默认（暖米）',
-    preview: { background: 'linear-gradient(135deg, #f8f8f0, #e6f9f6)', color: '#725d42' } },
-  { value: 'dark',    emoji: '🌙', label: '夜晚岛屿',
-    preview: { background: 'linear-gradient(135deg, #2b2118, #3d3028)', color: '#f0e3cf' } },
+  { value: 'default', emoji: '🎸', label: '默认（爱音粉）',
+    preview: { background: 'linear-gradient(135deg, #fff9fb, #ffe1eb)', color: '#171931' } },
+  { value: 'dark',    emoji: '🌙', label: '夜间舞台',
+    preview: { background: 'linear-gradient(135deg, #191926, #242438)', color: '#f3f0ff' } },
   { value: 'spring',  emoji: '🌸', label: '春樱',
     preview: { background: 'linear-gradient(135deg, #fff5f5, #ffe0ec)', color: '#99355a' } },
   { value: 'summer',  emoji: '🌊', label: '夏海',
@@ -64,50 +66,6 @@ const THEMES = [
     preview: { background: 'linear-gradient(135deg, #f4f6fb, #dfe5f5)', color: '#1f2c4f' } },
 ]
 
-const current = ref(localStorage.getItem('theme') || 'default')
-const auto = ref(localStorage.getItem('theme_auto') === '1')
-
-function apply(v) {
-  current.value = v
-  // 手动选 = 关闭自动
-  if (auto.value) {
-    auto.value = false
-    localStorage.removeItem('theme_auto')
-  }
-  setTheme(v, /*persist*/ true)
-}
-
-function onAutoChange(v) {
-  if (v) {
-    localStorage.setItem('theme_auto', '1')
-    const seasonal = currentSeasonTheme()
-    current.value = seasonal
-    setTheme(seasonal, /*persist*/ false)  // 自动模式不存 theme，下次重启再算
-  } else {
-    localStorage.removeItem('theme_auto')
-  }
-}
-
-function setTheme(v, persist) {
-  if (v === 'default') {
-    document.body.removeAttribute('data-theme')
-  } else {
-    document.body.setAttribute('data-theme', v)
-  }
-  if (persist) localStorage.setItem('theme', v)
-}
-
-function currentSeasonTheme() {
-  const m = new Date().getMonth() + 1  // 1..12
-  if (m >= 3 && m <= 5)  return 'spring'
-  if (m >= 6 && m <= 8)  return 'summer'
-  if (m >= 9 && m <= 11) return 'autumn'
-  return 'winter'
-}
-
-// 进入应用时即时应用保存的主题（脚本入口同步执行）
-const stored = auto.value ? currentSeasonTheme() : current.value
-setTheme(stored, false)
 </script>
 
 <style scoped>

@@ -50,7 +50,7 @@ const ariaLabel = computed(() => {
 function typeLabel(t) { return t || '未分类' }
 
 // Animal Island NookPhone 调色板（hex 形式给 Chart.js，CSS 变量在 canvas 里不解析）
-const PALETTE = ['#19c8b9', '#f8a6b2', '#f7cd67', '#82d5bb', '#b77dee', '#889df0', '#e59266']
+const PALETTE = ['#e05380', '#3388bb', '#f7cd67', '#82d5bb', '#b77dee', '#889df0', '#e59266']
 function hashStr(s) {
   let h = 0
   for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) & 0x7fffffff

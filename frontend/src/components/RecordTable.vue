@@ -582,7 +582,10 @@ function applyFilter() {
   fetchData()
 }
 
+// 快速切换筛选条件时，只展示最后一次请求的结果。
+let requestId = 0
 async function fetchData() {
+  const id = ++requestId
   try {
     const params = { page: currentPage.value, limit: pageSize }
     if (sortBy.value) params.sort_by = sortBy.value
@@ -601,6 +604,7 @@ async function fetchData() {
       api.get(props.type === 'expense' ? '/api/records' : '/api/income', { params }),
       categoryStore.fetchCategories(props.type),
     ])
+    if (id !== requestId) return
     records.value = recRes.data.data
     totalRecords.value = recRes.data.total
     sumAmount.value = recRes.data.sum_amount || 0
@@ -673,6 +677,7 @@ watch(refreshCounter, () => {
   gap: 8px;
   margin: 0;
 }
+.filter-form :deep(.el-form-item) { margin-bottom: 0; margin-right: 8px; }
 .filter-actions {
   display: flex;
   gap: 8px;
@@ -742,10 +747,14 @@ watch(refreshCounter, () => {
     align-items: stretch;
   }
   .filter-form {
-    flex-direction: column;
+    display: grid;
+    flex: none;
+    grid-template-columns: repeat(auto-fit, minmax(min(126px, 100%), 1fr));
     align-items: stretch;
   }
+  .filter-form :deep(.el-form-item__label) { justify-content: flex-start; }
   .filter-form :deep(.el-form-item) {
+    min-width: 0;
     display: flex;
     flex-direction: column;
     align-items: stretch;
@@ -755,8 +764,10 @@ watch(refreshCounter, () => {
   }
   .filter-form :deep(.el-form-item__content) {
     margin-left: 0 !important;
+    flex: none;
     width: 100%;
   }
+  .filter-form :deep(.el-input),
   .filter-form :deep(.el-select),
   .filter-form :deep(.el-date-editor) {
     width: 100% !important;

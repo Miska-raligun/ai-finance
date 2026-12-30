@@ -1,149 +1,146 @@
 <template>
   <div class="home-page">
-    <div class="home-inner">
-      <header class="home-header">
-        <img src="/favicon.ico" class="home-avatar" alt="Anon 助手头像">
-        <div class="home-greeting">
-          <div class="home-hello">{{ greeting }}，{{ userStore.username || '朋友' }} 👋</div>
-          <div class="home-sub">{{ dateLine }} · 今天想做点什么呢？</div>
-        </div>
-      </header>
+    <header>
+      <h1><AppIcon :name="night ? 'moon' : 'sun'" />{{ greeting }}，{{ userStore.username || '朋友' }}</h1>
+      <router-link class="compose" to="/chat"><AppIcon name="plus" />聊天记账</router-link>
+    </header>
 
-      <!-- 未配置 AI 时的温和提示:代替以前拦路的模态框 -->
-      <transition name="glance-fade">
-        <div v-if="showLlmHint" class="llm-hint">
-          <img src="/favicon.ico" class="llm-hint-avatar" alt="" aria-hidden="true">
-          <div class="llm-hint-text">
-            <span class="llm-hint-title">还没配置 AI 模型</span>
-            <span class="llm-hint-sub">聊天记账、月报、财务体检都靠它;也可以直接用系统默认。</span>
-          </div>
-          <el-button size="small" type="primary" round @click="openLlmConfig">去配置</el-button>
-          <button class="llm-hint-close" aria-label="暂不配置" @click="dismissLlmHint">×</button>
-        </div>
-      </transition>
+    <section class="stage" aria-label="爱音的记账提醒">
+      <picture>
+        <source media="(max-width: 740px)" :srcset="anon.small">
+        <img class="anon" :src="anon.full" fetchpriority="high" alt="千早爱音">
+      </picture>
+      <div class="dialogue">
+        <span class="name">千早爱音</span>
+        <p class="speech" aria-live="polite"><span v-for="line in lines" :key="line">{{ line }}</span></p>
+        <router-link to="/chat" class="talk">和爱音聊聊<AppIcon name="arrow" /></router-link>
+      </div>
+      <svg class="autograph" viewBox="0 0 130 75" aria-hidden="true">
+        <path d="M8 59Q46-18 40 16L35 60M11 45L53 33M45 49Q61 14 49 51Q69 22 64 37T79 39Q78 29 73 39T82 42Q86 35 79 34M83 40Q99 16 89 41Q108 13 103 30T126 21M24 67Q57 51 126 43M58 67L100 55"/>
+      </svg>
+    </section>
 
-      <!-- 今日速览：打开 App 第一眼先看到数据,而不是一排按钮 -->
-      <transition name="glance-fade">
-        <div v-if="glance" class="home-glance" role="button" @click="go('/ledger')">
-          <div class="glance-item">
-            <span class="glance-label">今天已花</span>
-            <span class="glance-value">¥{{ fmt(glance.today_spend) }}</span>
-          </div>
-          <div class="glance-divider"></div>
-          <div class="glance-item">
-            <span class="glance-label">本月已花</span>
-            <span class="glance-value">¥{{ fmt(glance.month_spend) }}</span>
-          </div>
-          <template v-if="glance.budget_remaining !== null">
-            <div class="glance-divider"></div>
-            <div class="glance-item">
-              <span class="glance-label">预算还剩</span>
-              <span :class="['glance-value', glance.budget_remaining < 0 ? 'glance-over' : 'glance-ok']">
-                ¥{{ fmt(glance.budget_remaining) }}
-              </span>
-            </div>
+    <button class="overview" :aria-busy="loading" :disabled="loading && !glance"
+            @click="glance ? router.push('/ledger') : loadGlance()">
+      <template v-if="glance">
+        <span class="stat">
+          <span><AppIcon name="bag" />本月支出</span>
+          <b>¥ {{ fmt(glance.month_spend) }}</b>
+        </span>
+        <span class="stat">
+          <span><AppIcon name="reports" />今日支出</span>
+          <b>¥ {{ fmt(glance.today_spend) }}</b>
+        </span>
+        <span class="stat">
+          <span><AppIcon name="ledger" />剩余预算</span>
+          <template v-if="glance.budget_remaining != null">
+            <b :class="{ over: glance.budget_remaining < 0 }">¥ {{ fmt(glance.budget_remaining) }}</b>
+            <span class="meter" :title="'已用预算 ' + usedPct + '%'" aria-hidden="true">
+              <i :style="{ width: Math.min(100, usedPct) + '%' }"></i>
+            </span>
           </template>
-        </div>
-      </transition>
+          <b v-else class="not-set">去设置预算 ›</b>
+        </span>
+      </template>
+      <span v-else class="retry">{{ loading ? '正在读取账本…' : '加载失败，点击重试' }}</span>
+    </button>
+    <aside v-if="showLlmHint">
+      <img :src="anon.face" alt="" width="34" height="34">
+      <div>还没配置 AI 模型<small>可选择系统默认模型，开启聊天记账、月报和财务体检。</small></div>
+      <el-button size="small" type="primary" @click="openLlmConfig">去配置</el-button>
+      <button aria-label="暂不配置" @click="dismissLlmHint">×</button>
+    </aside>
 
-      <main class="tile-grid" aria-label="功能入口">
-        <button
-          v-for="(tile, idx) in visibleTiles"
-          :key="tile.path"
-          class="tile-card animal-pop"
-          :style="{ background: tile.color, '--i': idx }"
-          @click="go(tile.path)"
-        >
-          <span class="tile-avatar-ring">
-            <img :src="tile.avatar" class="tile-avatar" alt="" aria-hidden="true">
-          </span>
-          <span class="tile-text">
-            <span class="tile-label">{{ tile.label }}</span>
-            <span class="tile-desc">{{ tile.desc }}</span>
-          </span>
-          <span class="tile-arrow" aria-hidden="true">›</span>
-        </button>
-      </main>
-    </div>
-
-    <!-- 海浪 + 树装饰 -->
-    <footer class="home-footer">
-      <img src="@/assets/decor/tree.svg" class="footer-tree footer-tree-left" alt="">
-      <div class="footer-wave"></div>
-      <img src="@/assets/decor/tree.svg" class="footer-tree footer-tree-right" alt="">
-    </footer>
+    <h2>常用功能</h2>
+    <nav aria-label="常用功能">
+      <router-link v-for="tile in visibleTiles" :key="tile.path" :to="tile.path" class="tile" :title="tile.desc">
+        <span class="icon" :style="{ color: tile.color }"><AppIcon :name="tile.path.slice(1)" /></span>
+        <span>{{ tile.label }}</span>
+        <AppIcon class="arrow" name="arrow" />
+      </router-link>
+    </nav>
   </div>
 </template>
 
 <script setup>
-import { computed, ref, onMounted, onActivated } from 'vue'
+import { anon, current } from '@/theme'
+import { computed, ref, onActivated } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import api from '@/api'
 import bus from '@/event-bus'
-import iconBunny from '@/assets/decor/avatars/bunny.svg'
-import iconShiba from '@/assets/decor/avatars/shiba.svg'
-import iconOwl from '@/assets/decor/avatars/owl.svg'
-import iconBeaver from '@/assets/decor/avatars/beaver.svg'
-import iconFox from '@/assets/decor/avatars/fox.svg'
+import AppIcon from '@/components/AppIcon.vue'
 
 const router = useRouter()
 const userStore = useUserStore()
-
-// NookPhone 13 色调色板里抽出来用作卡片背景；avatar 与 sidebar 同款小动物
 const TILES = [
-  { path: '/chat',       label: '聊天记账', desc: '打字 / 拍照 / 语音，说一句就记上', avatar: iconBunny,  color: '#82d5bb' },
-  { path: '/ledger',     label: '账本管理', desc: '收支明细 · 预算 · 图表',           avatar: iconShiba,  color: '#f7cd67' },
-  { path: '/investment', label: '投资理财', desc: '持仓 · 攒钱目标 · AI 顾问',        avatar: iconOwl,    color: '#889df0' },
-  { path: '/reports',    label: '月度报告', desc: 'AI 月报和本月回顾卡',              avatar: iconBeaver, color: '#f8a6b2' },
-  { path: '/travel',     label: '旅行计划', desc: '日历式行程本 · 手记 · 打包',       avatar: iconOwl,    color: '#8fc7d4' },
-  { path: '/admin',      label: '用户管理', desc: '用户与 LLM 用量看板',              avatar: iconFox,    color: '#e59266', adminOnly: true },
+  { path: '/ledger', label: '账本管理', desc: '收支明细、预算与图表', color: '#ec4679' },
+  { path: '/investment', label: '投资理财', desc: '持仓、攒钱目标与 AI 顾问', color: '#3388bb' },
+  { path: '/reports', label: '月度报告', desc: '本月回顾与 AI 月报', color: '#ef9a39' },
+  { path: '/travel', label: '旅行计划', desc: '行程、手记与打包清单', color: '#2ca9ad' },
+  { path: '/admin', label: '用户管理', desc: '用户与模型用量', color: '#40849f', adminOnly: true },
 ]
-
 const visibleTiles = computed(() =>
   TILES.filter(t => !t.adminOnly || userStore.isAdmin),
 )
 
-// 问候语随时段变化,比一成不变的"你好"更像有人在等你回来
+const hour = ref(new Date().getHours())
+const night = computed(() => hour.value < 5 || hour.value >= 18)
 const greeting = computed(() => {
-  const h = new Date().getHours()
-  if (h < 5) return '夜深了'
-  if (h < 11) return '早上好'
-  if (h < 13) return '中午好'
-  if (h < 18) return '下午好'
+  if (hour.value < 5) return '夜深了'
+  if (hour.value < 11) return '早上好'
+  if (hour.value < 13) return '中午好'
+  if (hour.value < 18) return '下午好'
   return '晚上好'
 })
 
-const dateLine = new Date().toLocaleDateString('zh-CN', {
-  month: 'long', day: 'numeric', weekday: 'long',
-})
-
-function go(path) {
-  router.push(path)
-}
-
-// 今日速览。拉不到就整条隐藏(silent),不打扰首页
 const glance = ref(null)
-
-function fmt(n) {
-  const v = Number(n) || 0
-  return Math.abs(v) >= 10000
-    ? (v / 10000).toFixed(2) + '万'
-    : v.toFixed(2)
-}
-
+const loading = ref(false)
+const fmt = n => Number(n).toLocaleString('zh-CN', {
+  minimumFractionDigits: 2, maximumFractionDigits: 2,
+})
+let requestId = 0
 async function loadGlance() {
+  const id = ++requestId
+  loading.value = true
   try {
     const res = await api.get('/api/stats/today', { silent: true })
-    glance.value = res.data
+    if (id === requestId) glance.value = res.data
   } catch {
-    glance.value = null
+    if (id === requestId) glance.value = null
+  } finally {
+    if (id === requestId) loading.value = false
   }
 }
 
-onMounted(loadGlance)
-// keep-alive 切回首页时刷新,让刚记的账立刻反映在速览里
-onActivated(loadGlance)
+onActivated(() => {
+  hour.value = new Date().getHours()
+  loadGlance()
+})
+
+const usedPct = computed(() => {
+  const stats = glance.value
+  if (!stats?.budget_total) return 0
+  return Math.max(0, Math.round(stats.month_spend / stats.budget_total * 100))
+})
+
+// 台词只读取速览数据，不给外部模型传递账本，也不等待额外请求。
+const lines = computed(() => {
+  const stats = glance.value
+  const encore = {
+    spring: '记完账，一起去看樱花吧♪',
+    summer: '冰汽水的钱也记上了吗？',
+    autumn: '记完账，去踩落叶吧♪',
+    winter: '记完这笔就把手揣回兜里吧♪',
+  }[current.value]
+  if (!stats) return ['今天的账，交给我吧！', '练吉他之前先记一笔♪']
+  if (stats.budget_remaining != null && stats.budget_remaining < 0) return ['诶，这个月超预算啦！', '一起看看花在哪了吧？']
+  if (stats.budget_remaining === 0) return ['这个月的预算刚好用完！', '下次买东西前，先问问我？']
+  if (usedPct.value >= 90) return ['这个月的预算快用完啦。', '剩下的日子，一起省着点♪']
+  if (!stats.today_spend) return ['今天还没记支出呢。', encore || '有想让我记下来的事吗？']
+  if (stats.today_spend < 50) return ['诶，今天只花了 ' + fmt(stats.today_spend) + ' 元？', encore || '看来我的理财指导很有效嘛♪']
+  return ['今天已记了 ' + fmt(stats.today_spend) + ' 元。', encore || '还有漏掉的账吗？我来记♪']
+})
 
 // ── 未配置 AI 的温和提示 ──
 // llmConfig 为 null 表示用户还没做过选择(既没自配也没点"用系统默认")。
@@ -162,281 +159,193 @@ function dismissLlmHint() {
 
 <style scoped>
 .home-page {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-height: calc(100dvh - var(--topbar-height));
-  padding: 28px 20px 0;
-  position: relative;
-  overflow: hidden;
-}
-
-/* 内容列：桌面拉宽到 720px,不再是"放大的手机屏" */
-.home-inner {
-  width: 100%;
-  max-width: 720px;
-  display: flex;
-  flex-direction: column;
-}
-
-.home-header {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-bottom: 22px;
-}
-.home-avatar {
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  background: #fff;
-  border: 3px solid var(--color-surface);
-  box-shadow: 0 4px 0 0 var(--shadow-anchor);
-  transition: transform 0.2s ease;
-}
-.home-avatar:hover { transform: rotate(-5deg) scale(1.05); }
-
-.home-hello {
-  font-size: 19px;
-  font-weight: 800;
+  max-width: 1280px;
+  margin: auto;
+  padding: 0 clamp(0px, 1.2vw, 22px) 18px;
   color: var(--color-text-strong);
-  letter-spacing: 0.02em;
+  container-type: inline-size;
 }
-.home-sub {
-  font-size: 13px;
-  color: var(--color-text-muted);
-  margin-top: 3px;
-}
-
-.llm-hint {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 14px;
-  padding: 11px 14px;
-  background: #fff7df;
-  border: 2px solid rgba(199, 151, 44, 0.25);
-  border-radius: var(--radius-tile-large, 20px);
-  box-shadow: 0 3px 0 0 rgba(199, 151, 44, 0.18);
-}
-.llm-hint-avatar {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: #fff;
-  flex-shrink: 0;
-}
-.llm-hint-text {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-  flex: 1;
-}
-.llm-hint-title {
-  font-size: 13px;
-  font-weight: 800;
-  color: #7a5b1e;
-}
-.llm-hint-sub {
-  font-size: 12px;
-  color: rgba(122, 91, 30, 0.75);
-}
-.llm-hint-close {
-  flex-shrink: 0;
-  width: 26px;
-  height: 26px;
-  border: none;
-  background: transparent;
-  color: rgba(122, 91, 30, 0.55);
-  font-size: 18px;
-  line-height: 1;
-  cursor: pointer;
-  border-radius: 50%;
-}
-.llm-hint-close:hover {
-  background: rgba(199, 151, 44, 0.12);
-  color: #7a5b1e;
-}
-@media (max-width: 560px) {
-  .llm-hint-sub { display: none; }  /* 手机上一行放不下,留标题即可 */
-}
-
-.home-glance {
-  display: flex;
-  align-items: center;
-  justify-content: space-around;
+header, .compose, .talk, .tile, aside, .stat > span:first-child { display: flex; align-items: center; }
+a { text-decoration: none; color: inherit; }
+button { font: inherit; color: inherit; border: 0; cursor: pointer; background: transparent; }
+header { justify-content: space-between; gap: 12px; padding: 10px 0 26px; }
+h1 { font-size: clamp(23px, 3.4cqw, 42px); margin: 0; overflow-wrap: anywhere; }
+h1 svg { color: var(--color-primary); width: 1.1em; height: 1.1em; vertical-align: -.16em; margin-right: .38em; }
+.compose, .talk {
+  width: fit-content;
   gap: 8px;
-  margin-bottom: 22px;
-  padding: 14px 18px;
-  background: var(--color-surface, #fff);
-  border: 2.5px solid rgba(0, 0, 0, 0.08);
-  border-radius: var(--radius-tile-large, 20px);
-  box-shadow: 0 4px 0 0 var(--shadow-anchor);
-  cursor: pointer;
-  transition: transform 0.18s ease, box-shadow 0.18s ease;
+  font-weight: 750;
+  flex: none;
+  padding: 12px 22px;
+  border-radius: 12px;
 }
-.home-glance:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 0 0 var(--shadow-anchor);
-}
-.glance-item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  min-width: 0;
-}
-.glance-label {
-  font-size: 11px;
-  color: var(--color-text-muted);
-  letter-spacing: 0.02em;
-}
-.glance-value {
-  font-size: 18px;
-  font-weight: 800;
-  color: var(--color-text-strong);
-  white-space: nowrap;
-}
-.glance-ok { color: #15803d; }
-.glance-over { color: #e05a5a; }
-.glance-divider {
-  width: 1.5px;
-  height: 30px;
-  background: rgba(0, 0, 0, 0.08);
-  flex-shrink: 0;
-}
-.glance-fade-enter-active { transition: opacity 0.3s ease, transform 0.3s ease; }
-.glance-fade-enter-from { opacity: 0; transform: translateY(-6px); }
-
-/* 功能卡片：横向卡(头像 + 标题/说明 + 箭头),桌面两列、手机一列 */
-.tile-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 14px;
-}
-
-.tile-card {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 14px 16px;
-  border-radius: var(--radius-tile-large, 20px);
-  border: 2.5px solid rgba(0, 0, 0, 0.08);
-  box-shadow: 0 5px 0 0 var(--shadow-anchor);
-  cursor: pointer;
-  text-align: left;
-  transition:
-    transform 0.18s cubic-bezier(0.4, 0, 0.2, 1),
-    box-shadow 0.18s cubic-bezier(0.4, 0, 0.2, 1);
-}
-.tile-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 7px 0 0 var(--shadow-anchor);
-}
-.tile-card:active {
-  transform: translateY(3px);
-  box-shadow: 0 2px 0 0 var(--shadow-anchor);
-}
-
-.tile-avatar-ring {
-  flex-shrink: 0;
-  width: 52px;
-  height: 52px;
-  display: grid;
-  place-items: center;
-  background: rgba(255, 255, 255, 0.88);
-  border-radius: 50%;
-  box-shadow: 0 3px 0 0 rgba(0, 0, 0, 0.15);
-  transition: transform 0.25s cubic-bezier(0.25, 1.2, 0.4, 1);
-}
-.tile-avatar {
-  width: 40px;
-  height: 40px;
-}
-.tile-card:hover .tile-avatar-ring {
-  transform: scale(1.08) rotate(-6deg);
-}
-.tile-card:active .tile-avatar-ring {
-  transform: scale(0.95) rotate(0);
-}
-
-.tile-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  flex: 1;
-}
-.tile-label {
-  font-size: 15px;
-  font-weight: 800;
-  color: #3b2419;
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.4);
-  letter-spacing: 0.02em;
-}
-.tile-desc {
-  font-size: 12px;
-  color: rgba(59, 36, 25, 0.66);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.tile-arrow {
-  flex-shrink: 0;
-  font-size: 22px;
-  font-weight: 800;
-  color: rgba(59, 36, 25, 0.45);
-  transition: transform 0.18s ease;
-}
-.tile-card:hover .tile-arrow { transform: translateX(3px); }
-
-.home-footer {
+.compose { background: var(--color-primary); color: var(--on-primary, white); }
+.compose:hover { background: var(--color-primary-dark); }
+.stage {
   position: relative;
-  width: 100%;
-  margin-top: auto;
-  height: 96px;
+  isolation: isolate;
+  background: var(--stage-art) center / 100% 100%, var(--stage-sky);
+  border-radius: 20px;
+  color: #191b35;
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  pointer-events: none;
+  align-items: center;
+  min-height: 36cqw;
 }
-.footer-tree {
-  height: 60px;
-  filter: drop-shadow(0 3px 4px rgba(0,0,0,0.12));
-  z-index: 1;
+:global(body[data-theme="dark"] .home-page .stage) {
+  background-color: #34304f;
+  background-image: url('@/assets/decor/stage.svg'), linear-gradient(120deg, #251e39, #673559 60%, #353767);
+  background-blend-mode: soft-light, normal;
 }
-.footer-tree-left { margin-left: 12px; }
-.footer-tree-right { margin-right: 12px; transform: scaleX(-1); }
-.footer-wave {
+.anon {
   position: absolute;
-  left: 0;
-  right: 0;
   bottom: 0;
-  height: 60px;
-  background: url('@/assets/decor/wave.svg') repeat-x bottom / 240px 60px;
+  right: 0;
+  width: 64%;
+  pointer-events: none;
+  border-radius: 0 0 20px 0;
+  z-index: -1;
 }
-
-/* 手机：单列卡片列表,拇指好点,说明文字完整可读 */
-@media (max-width: 560px) {
-  .home-page { padding: 20px 14px 0; }
-  .tile-grid { grid-template-columns: 1fr; gap: 11px; }
-  .tile-card { padding: 12px 14px; }
-  .tile-avatar-ring { width: 46px; height: 46px; }
-  .tile-avatar { width: 35px; height: 35px; }
-  .home-hello { font-size: 17px; }
-  .home-avatar { width: 48px; height: 48px; }
-  .glance-value { font-size: 16px; }
-  .home-glance { padding: 12px 12px; margin-bottom: 18px; }
-  .home-footer { height: 76px; }
-  .footer-tree { height: 48px; }
+.dialogue { padding: 2.5cqw 0 6.2cqw 3cqw; max-width: 48%; }
+.name {
+  display: inline-block;
+  position: relative;
+  transform: rotate(-6deg);
+  font-weight: 850;
+  font-size: clamp(17px, 2.6cqw, 34px);
+  padding: .16em 1em;
+  letter-spacing: .08em;
+  background: var(--stage-label, linear-gradient(105deg,#e3426b,#d63062));
+  color: white;
 }
-
-/* 矮屏手机(SE 等):压缩留白,保证 5 张卡 + 速览不用滚动也能看全关键内容 */
-@media (max-height: 700px) and (max-width: 560px) {
-  .home-header { margin-bottom: 14px; }
-  .home-glance { margin-bottom: 14px; }
-  .home-footer { height: 52px; }
-  .footer-tree { display: none; }
+.name::before, .name::after {
+  content: "";
+  position: absolute;
+  width: 32%;
+  height: 41%;
+  background: #f2d7b7cb;
+  top: -8%;
+  left: -13%;
+  transform: rotate(-14deg);
+}
+.name::after { left: 83%; top: 70%; transform: rotate(-20deg); }
+.speech {
+  position: relative;
+  background: #fffcfd;
+  border: 2px solid;
+  border-radius: 2em;
+  padding: .85em 1.16em;
+  margin: 1.9cqw 0 2.9cqw;
+  font-size: clamp(16px, 2.47cqw, 32px);
+  font-weight: 800;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.speech span { display: block; }
+.speech::after {
+  content: "";
+  position: absolute;
+  right: -.52em;
+  top: 40%;
+  width: .85em;
+  height: .85em;
+  border: solid;
+  border-width: 2px 2px 0 0;
+  background: inherit;
+  transform: scaleX(1.32) rotate(45deg);
+}
+.talk {
+  background: #fff9;
+  border: 2px solid;
+  border-radius: 40px;
+  padding: .5em 1.25em;
+  font-size: clamp(14px,1.72cqw,22px);
+}
+.talk:hover { background: white; }
+.talk svg { transform: rotate(-45deg); }
+.autograph {
+  position: absolute;
+  width: 11%;
+  bottom: 4%;
+  right: 2%;
+  fill: none;
+  stroke: #1879ba;
+  stroke-width: 3;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 3px white);
+}
+.overview, aside, .tile {
+  border: 1px solid var(--color-border-light);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+  border-radius: var(--radius-card);
+}
+.overview {
+  margin: 18px 0 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0,1fr));
+  width: 100%;
+  padding: 2cqw 0;
+  text-align: left;
+  min-height: 12cqw;
+}
+.stat { padding: 0 3cqw; font-size: clamp(14px,1.8cqw,23px); font-weight: 650; }
+.stat + .stat { border-left: 1px solid var(--color-border); }
+.stat > span:first-child { gap: .5em; }
+.stat svg { width: 1.24em; height: 1.24em; color: #ec4679; }
+.stat:nth-child(2) svg { color: var(--anon-blue); }
+.stat b {
+  display: block;
+  font-size: clamp(19px,3.65cqw,48px);
+  font-weight: 850;
+  margin-top: .13em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.stat .not-set { font-size: 1em; color: var(--color-primary); margin-top: .6em; }
+.over { color: var(--color-error); }
+.meter { display: block; height: 7px; border-radius: 10px; background: var(--color-surface-2); margin-top: .32em; }
+.meter i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg,#fa7194,var(--anon-pink)); }
+.retry { grid-column: 1 / -1; align-self: center; text-align: center; }
+aside { padding: 12px 16px; margin-top: 16px; font-size: 14px; gap: 10px; }
+aside div { flex: 1; }
+aside img { border-radius: 50%; }
+aside small { display: block; color: var(--color-text-muted); margin-top: 4px; }
+aside button:last-child { font-size: 20px; }
+h2 { margin: 22px 0 14px; font-size: clamp(19px,2.45cqw,30px); }
+nav { display: grid; grid-template-columns: repeat(auto-fit,minmax(18%,1fr)); gap: 1.3cqw; }
+.tile { padding: 1.85cqw 1.4cqw; gap: 1cqw; font-size: clamp(14px,1.65cqw,22px); font-weight: 750; }
+.icon { display: flex; }
+.icon svg { width: 1.8em; height: 1.8em; }
+.arrow { margin-left: auto; width: 1em; }
+.tile:hover, .overview:hover { border-color: var(--color-primary); box-shadow: var(--shadow-card-hover); }
+@container (max-width: 830px) {
+  nav { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+  .tile { padding: 14px; gap: 10px; }
+  .speech { font-size: 2.65cqw; }
+  .stat { padding: 0 2cqw; }
+  .stat b { font-size: 3.5cqw; }
+}
+@container (max-width: 610px) {
+  header { padding: 6px 0 16px; }
+  h1 { font-size: clamp(17px,5.4cqw,24px); }
+  .compose { padding: 10px 12px; gap: 3px; font-size: 14px; }
+  .stage { min-height: 64cqw; overflow: hidden; background-size: auto 100%, cover; }
+  .anon { width: 96%; right: -18%; }
+  .dialogue { max-width: 52%; padding: 4cqw 0 5cqw 3cqw; }
+  .name { font-size: 4.4cqw; }
+  .speech { font-size: clamp(13px,3.8cqw,18px); border-width: 1.5px; border-radius: 16px; padding: .68em; margin: 3cqw 0; }
+  .talk { font-size: 13px; padding: .4em .85em; border-width: 1.5px; gap: 3px; }
+  .talk svg { width: 16px; }
+  .autograph { display: none; }
+  .overview { margin-top: 12px; padding: 14px 0; min-height: 83px; }
+  .stat { font-size: clamp(12px,3.3cqw,16px); }
+  .stat b { font-size: clamp(13px,4.1cqw,22px); margin-top: 6px; }
+  .stat .not-set { font-size: 12px; }
+  .meter { height: 4px; }
+  aside small { display: none; }
+  nav { gap: 10px; }
+  h2 { margin: 18px 0 10px; }
+  .tile { gap: 7px; padding: 19px 10px; }
 }
 </style>

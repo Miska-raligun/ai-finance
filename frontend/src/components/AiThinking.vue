@@ -19,9 +19,7 @@
 
 <script setup>
 import { ref, onMounted, onBeforeUnmount, watch } from 'vue'
-// Anon 头像通过 Vite 资源导入拿到正确的 hashed URL（dev/prod 一致），
-// 避免 /favicon.ico 在生产 404 的坑（见 RecapCard 同款做法）。
-import anonUrl from '../../favicon.ico'
+import { avatarSrc } from '@/theme'
 
 const props = defineProps({
   steps: {
@@ -34,7 +32,6 @@ const props = defineProps({
 
 defineEmits(['cancel'])
 
-const avatarSrc = ref(anonUrl)
 const idx = ref(0)
 const currentStep = ref(props.steps[0])
 let timer = null

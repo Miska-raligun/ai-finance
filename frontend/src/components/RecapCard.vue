@@ -112,14 +112,12 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onBeforeUnmount } from 'vue'
+import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { ElMessage } from 'element-plus'
 import { domToPng } from 'modern-screenshot'
 import EmptyHint from '@/components/EmptyHint.vue'
 import { fmtMoney } from '@/utils/format'
-// 通过 Vite 资源导入拿到 favicon 的正确 URL（dev 是 /favicon.ico，prod 是带 hash 的
-// /assets/favicon-xxxx.ico）——硬编码 '/favicon.ico' 在生产构建里会 404。
-import anonUrl from '../../favicon.ico'
+import { avatarSrc } from '@/theme'
 
 const props = defineProps({
   recap: { type: Object, default: null },
@@ -133,26 +131,29 @@ const _mq = window.matchMedia('(max-width: 768px)')
 const isMobile = ref(_mq.matches)
 function _onMq(e) { isMobile.value = e.matches }
 
-// Anon 头像：预先把 favicon 转成 data URL 内联进卡片，导出时无需再抓外部图。
-const anonSrc = ref(anonUrl)
-async function _inlineAnon() {
+// Anon 头像：预先把当前主题头像 转成 data URL 内联进卡片，导出时无需再抓外部图。
+const anonSrc = ref(avatarSrc.value)
+watch(avatarSrc, async (url, _, onCleanup) => {
+  anonSrc.value = url
+  let active = true
+  onCleanup(() => { active = false })
   try {
-    const res = await fetch(anonUrl, { cache: 'force-cache' })
+    const res = await fetch(url, { cache: 'force-cache' })
     const blob = await res.blob()
     // 防 SPA 404 兜底返回 index.html：拿到的不是图片就不替换，继续用资源 URL。
     if (!blob.type.startsWith('image')) return
-    anonSrc.value = await new Promise((resolve, reject) => {
+    const data = await new Promise((resolve, reject) => {
       const fr = new FileReader()
       fr.onload = () => resolve(fr.result)
       fr.onerror = reject
       fr.readAsDataURL(blob)
     })
+    if (active) anonSrc.value = data
   } catch { /* 抓取失败就退回资源 URL */ }
-}
+}, { immediate: true })
 
 onMounted(() => {
   _mq.addEventListener('change', _onMq)
-  _inlineAnon()
 })
 onBeforeUnmount(() => _mq.removeEventListener('change', _onMq))
 

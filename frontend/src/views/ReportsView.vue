@@ -1,7 +1,7 @@
 <template>
   <div class="reports-page">
     <div class="page-header">
-      <h2 class="page-title">📑 月度报告</h2>
+      <h2 class="page-title">月度报告</h2>
       <div class="header-actions">
         <el-date-picker
           v-model="month"
@@ -24,7 +24,7 @@
     </div>
 
     <div class="reports-layout">
-      <el-card class="side-list animal-pop" :style="{ '--i': 0 }">
+      <el-card :class="{ vacant: !store.list.length }" class="side-list animal-pop" :style="{ '--i': 0 }">
         <template #header>历史报告</template>
         <EmptyHint
           v-if="!store.list.length"
@@ -144,8 +144,8 @@ async function remove(period) {
 }
 
 onMounted(async () => {
-  await store.fetchList()
   loadRecap()
+  await store.fetchList()
   // 预载当前月的详细报告（若已存在），方便切到「详细报告」即看到
   const hit = store.list.find(r => r.period === month.value)
   if (hit) {
@@ -158,6 +158,10 @@ onMounted(async () => {
 //   - 否则 10 秒节流避免来回切页打无谓请求。
 let _lastFetchAt = 0
 onActivated(() => {
+  if (!_lastFetchAt) {
+    _lastFetchAt = Date.now() // 首次进入由 onMounted 并行拉取
+    return
+  }
   if (store.stale) {
     _lastFetchAt = Date.now()
     store.fetchList()
@@ -173,7 +177,6 @@ onActivated(() => {
 
 <style scoped>
 .reports-page {
-  padding: 18px;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -191,7 +194,7 @@ onActivated(() => {
 .header-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .reports-layout {
   display: grid;
-  grid-template-columns: 260px 1fr;
+  grid-template-columns: minmax(200px, 24%) minmax(0, 1fr);
   gap: 16px;
   flex: 1;
   min-height: 0;
@@ -219,15 +222,18 @@ onActivated(() => {
 }
 .period-row:hover { background: var(--color-surface-2); }
 .period-row.active {
-  background: rgba(59, 130, 246, 0.08);
-  border: 1px solid rgba(59, 130, 246, 0.3);
+  background: var(--color-primary-light);
+  border: 1px solid var(--color-primary);
 }
 .period-name { font-weight: 600; font-size: 14px; }
 .period-time { font-size: 12px; color: var(--color-text-muted, var(--color-text-muted)); }
 .main-pane { min-width: 0; }
 .view-toggle { display: flex; justify-content: center; margin-bottom: 14px; }
 
-@media (max-width: 768px) {
+@media (max-width: 1024px) {
+  .reports-page { height: auto; }
+  .side-list { max-height: 240px; }
+  .side-list.vacant { order: 1; max-height: none; }
   .reports-layout { grid-template-columns: 1fr; }
 }
 </style>

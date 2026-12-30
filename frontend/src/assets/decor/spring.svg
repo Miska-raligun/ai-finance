@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 360" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <path id="petal" d="M0 0Q-26-18-9-36L0-31 9-36Q26-18 0 0" fill="#ff9fb6"/>
+    <g id="bloom"><use href="#petal"/><use href="#petal" transform="rotate(72)"/><use href="#petal" transform="rotate(144)"/><use href="#petal" transform="rotate(216)"/><use href="#petal" transform="rotate(288)"/><circle r="6" fill="#fff8df"/></g>
+  </defs>
+  <path d="M0 254Q174 377 366 292T790 302L1000 232V360H0Z" fill="#fff" opacity=".6"/>
+  <path d="M0 305Q172 373 345 316T740 326L1000 256V360H0Z" fill="#ffb1c3" opacity=".42"/>
+  <g opacity=".75">
+    <use href="#bloom" transform="translate(10 10) scale(1.55)"/><use href="#bloom" x="387" y="2"/><use href="#bloom" x="284" y="310"/>
+    <use href="#bloom" transform="translate(45 363) scale(1.6)"/><use href="#bloom" x="881" y="73"/><use href="#bloom" transform="translate(995 0) scale(2.7)"/>
+    <use href="#bloom" x="989" y="214"/><use href="#bloom" transform="translate(512 88) scale(.5)"/>
+    <use href="#petal" transform="translate(264 54) rotate(42) scale(.7)"/><use href="#petal" transform="translate(931 143) rotate(-46) scale(.68)"/>
+    <use href="#petal" transform="translate(345 260) rotate(62) scale(.7)"/>
+  </g>
+</svg>

@@ -1,96 +1,100 @@
 <template>
   <div class="login-page">
-    <!-- 装饰：左右两棵树 + 底部海浪条带 -->
-    <img src="@/assets/decor/tree.svg" class="login-deco-tree login-deco-tree-l" alt="" aria-hidden="true">
-    <img src="@/assets/decor/tree.svg" class="login-deco-tree login-deco-tree-r" alt="" aria-hidden="true">
-    <div class="login-deco-wave" aria-hidden="true"></div>
-
-    <div class="login-card">
-      <img src="/favicon.ico" class="login-logo" alt="Anon" />
-      <h1 class="login-title">智能记账助手Anon</h1>
-      <p class="login-sub">🌴 管理你的每一笔收支 🌴</p>
-
-      <div v-if="!checking" class="login-form">
-        <div class="field">
-          <label class="field-label">用户名</label>
-          <el-input
-            v-model="username"
-            placeholder="请输入用户名"
-            size="large"
-            @keyup.enter="isRegister ? onRegister() : onLogin()"
-          />
-        </div>
-        <div class="field">
-          <label class="field-label">密码</label>
-          <el-input
-            v-model="password"
-            placeholder="请输入密码"
-            type="password"
-            size="large"
-            show-password
-            @keyup.enter="isRegister ? onRegister() : onLogin()"
-          />
-        </div>
-
-        <!-- 注册模式：验证码 -->
-        <div v-if="isRegister" class="field">
-          <label class="field-label">验证码</label>
-          <div class="captcha-row">
-            <img
-              :src="captchaUrl"
-              class="captcha-img"
-              @click="refreshCaptcha"
-              title="点击刷新验证码"
-              alt="验证码"
-            />
+    <section class="login-card">
+      <div class="intro">
+        <picture>
+          <source media="(max-width: 740px)" :srcset="anon.small">
+          <img :src="anon.full" alt="千早爱音">
+        </picture>
+        <strong>Anon Finance</strong>
+        <p>今天的账，交给爱音吧♪</p>
+      </div>
+      <div class="form-pane">
+        <h1>{{ isRegister ? '创建账号' : '欢迎回来' }}</h1>
+        <p v-if="checking" role="status">正在检查登录状态…</p>
+        <div v-if="!checking" class="login-form">
+          <div class="field">
+            <label class="field-label" for="username">用户名</label>
             <el-input
-              v-model="captchaInput"
-              placeholder="输入图中字符"
+              id="username" v-model="username"
+              placeholder="请输入用户名"
               size="large"
-              maxlength="4"
-              style="flex: 1"
-              @keyup.enter="onRegister"
+              @keyup.enter="isRegister ? onRegister() : onLogin()"
             />
           </div>
-          <span class="captcha-hint">不区分大小写，点击图片刷新</span>
-        </div>
+          <div class="field">
+            <label class="field-label" for="password">密码</label>
+            <el-input
+              id="password" v-model="password"
+              placeholder="请输入密码"
+              type="password"
+              size="large"
+              show-password
+              @keyup.enter="isRegister ? onRegister() : onLogin()"
+            />
+          </div>
 
-        <div v-if="!isRegister" class="remember-row">
-          <el-checkbox v-model="rememberMe">记住我（30天）</el-checkbox>
-        </div>
+          <!-- 注册模式：验证码 -->
+          <div v-if="isRegister" class="field">
+            <label class="field-label" for="captchaInput">验证码</label>
+            <div class="captcha-row">
+              <img
+                :src="captchaUrl"
+                class="captcha-img"
+                @click="refreshCaptcha"
+                title="点击刷新验证码"
+                alt="验证码"
+              />
+              <el-input
+                id="captchaInput" v-model="captchaInput"
+                placeholder="输入图中字符"
+                size="large"
+                maxlength="4"
+                style="flex: 1"
+                @keyup.enter="onRegister"
+              />
+            </div>
+            <span class="captcha-hint">不区分大小写，点击图片刷新</span>
+          </div>
 
-        <div class="btn-row">
-          <el-button
-            v-if="!isRegister"
-            type="primary"
-            size="large"
-            class="action-btn"
-            @click="onLogin"
-          >登录</el-button>
-          <el-button
-            v-else
-            type="primary"
-            size="large"
-            class="action-btn"
-            @click="onRegister"
-          >注册</el-button>
-        </div>
+          <div v-if="!isRegister" class="remember-row">
+            <el-checkbox v-model="rememberMe">记住我（30天）</el-checkbox>
+          </div>
 
-        <div class="switch-row">
-          <template v-if="!isRegister">
-            没有账号？<el-link type="primary" @click="switchToRegister">立即注册</el-link>
-          </template>
-          <template v-else>
-            已有账号？<el-link type="primary" @click="switchToLogin">返回登录</el-link>
-          </template>
+          <div class="btn-row">
+            <el-button
+              v-if="!isRegister"
+              type="primary"
+              size="large"
+              class="action-btn"
+              @click="onLogin"
+            >登录</el-button>
+            <el-button
+              v-else
+              type="primary"
+              size="large"
+              class="action-btn"
+              @click="onRegister"
+            >注册</el-button>
+          </div>
+
+          <div class="switch-row">
+            <template v-if="!isRegister">
+              没有账号？<el-link type="primary" @click="switchToRegister">立即注册</el-link>
+            </template>
+            <template v-else>
+              已有账号？<el-link type="primary" @click="switchToLogin">返回登录</el-link>
+            </template>
+          </div>
         </div>
       </div>
-    </div>
+    </section>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted, onActivated } from 'vue'
+import { anon } from '@/theme'
+import { ref, onActivated } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/stores/user'
@@ -125,7 +129,6 @@ async function checkSession() {
   reset()
   checking.value = false
 }
-onMounted(checkSession)
 onActivated(checkSession)
 
 async function refreshCaptcha() {
@@ -193,73 +196,51 @@ async function onRegister() {
 
 <style scoped>
 .login-page {
-  min-height: 100vh;
   min-height: 100dvh;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  background: linear-gradient(145deg, var(--color-primary-light) 0%, var(--color-bg) 50%, var(--color-border-light) 100%);
+  display: grid;
+  place-items: center;
   padding: 20px;
+}
+.login-card {
+  display: grid;
+  width: min(880px, 100%);
+  grid-template-columns: 1fr 1fr;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card-hover);
+  overflow: hidden;
+  border-radius: 24px;
+}
+.intro {
+  padding: 44px 30px;
   position: relative;
   overflow: hidden;
-}
-
-/* 装饰元素：左下/右下两棵树 + 底部海浪 */
-.login-deco-tree {
-  position: absolute;
-  bottom: 56px;
-  height: 80px;
-  z-index: 0;
-  filter: drop-shadow(0 4px 4px rgba(0,0,0,0.1));
-}
-.login-deco-tree-l { left: 8%; }
-.login-deco-tree-r { right: 8%; transform: scaleX(-1); }
-.login-deco-wave {
-  position: absolute;
-  left: 0; right: 0; bottom: 0;
-  height: 56px;
-  background: url('@/assets/decor/wave.svg') repeat-x bottom / 200px 56px;
-  z-index: 0;
-  pointer-events: none;
-}
-.login-card { position: relative; z-index: 1; }
-@media (max-width: 540px) {
-  .login-deco-tree { display: none; }
-}
-
-.login-card {
-  background: rgba(255, 255, 255, 0.97);
-  border-radius: 20px;
-  padding: 40px 36px;
-  width: 100%;
-  max-width: 380px;
-  box-shadow: 0 8px 40px rgba(79,70,229,0.12), 0 2px 8px rgba(0,0,0,0.06);
-  border: 1px solid rgba(79,70,229,0.1);
+  background: var(--stage-art) center / cover, var(--stage-sky);
+  color: #171931;
   text-align: center;
 }
-
-.login-logo {
-  width: 72px;
-  height: 72px;
-  border-radius: 18px;
-  object-fit: cover;
-  margin-bottom: 14px;
-  box-shadow: 0 2px 10px rgba(79,70,229,0.15);
+.intro img {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-52%);
+  height: 67%;
 }
-
-.login-title {
-  font-size: 22px;
-  font-weight: 700;
-  color: #1e293b;
-  margin: 0 0 6px;
+.intro strong { font-size: 34px; font-weight: 900; font-style: italic; }
+.intro p { font-size: 19px; font-weight: 700; margin-top: 8px; }
+.form-pane { padding: 52px; min-width: 0; min-height: 510px; }
+h1 { color: var(--color-text-strong); font-size: 26px; margin: 0 0 28px; }
+@media (max-width: 740px) {
+  .login-card { grid-template-columns: 1fr; max-width: 420px; }
+  .intro {
+    padding: 42px 14px;
+    text-align: left;
+  }
+  .intro img { height: 100%; left: auto; right: -38px; transform: none; }
+  .intro strong { font-size: clamp(16px, 5vw, 24px); }
+  .intro p { display: none; }
+  .form-pane { padding: 26px; min-height: 405px; }
+  h1 { font-size: 22px; margin-bottom: 18px; }
 }
-
-.login-sub {
-  font-size: 14px;
-  color: #64748b;
-  margin: 0 0 28px;
-}
-
 .login-form {
   display: flex;
   flex-direction: column;
@@ -276,7 +257,7 @@ async function onRegister() {
 .field-label {
   font-size: 13px;
   font-weight: 600;
-  color: #374151;
+  color: var(--color-text);
 }
 
 .captcha-row {
@@ -325,6 +306,6 @@ async function onRegister() {
 .switch-row {
   text-align: center;
   font-size: 13px;
-  color: #64748b;
+  color: var(--color-text-muted);
 }
 </style>
