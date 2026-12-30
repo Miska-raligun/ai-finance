@@ -36,7 +36,7 @@
       <div class="side-mid">
         <div class="side-tip">
           <img
-            src="@/assets/decor/anon-face.webp"
+            :src="avatarSrc"
             class="side-tip-avatar"
             :class="{ 'is-loading': tipLoading }"
             alt="点击换一句"
@@ -115,7 +115,7 @@
         <!-- 中间装饰：与 PC sidebar 一致 -->
         <div class="side-mid" aria-hidden="true">
           <div class="side-tip">
-            <img src="@/assets/decor/anon-face.webp" class="side-tip-avatar" alt="" @click="refreshTip">
+            <img :src="avatarSrc" class="side-tip-avatar" alt="" @click="refreshTip">
             <div class="side-tip-bubble">
               <div class="side-tip-text">{{ tip }}</div>
             </div>
@@ -223,6 +223,7 @@
 </template>
 
 <script setup>
+import { avatarSrc } from '@/theme'
 import { useRoute, useRouter } from 'vue-router'
 import { ref, computed, onMounted, watch, onBeforeUnmount, onErrorCaptured, defineAsyncComponent } from 'vue'
 import { storeToRefs } from 'pinia'

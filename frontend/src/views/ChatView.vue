@@ -23,7 +23,7 @@
       </div>
 
       <div v-for="(msg, i) in messages" :key="i" :class="['msg', msg.sender]">
-        <img v-if="msg.sender === 'assistant'" src="@/assets/decor/anon-face.webp" class="avatar ai-avatar" alt="Anon" />
+        <img v-if="msg.sender === 'assistant'" :src="avatarSrc" class="avatar ai-avatar" alt="Anon" />
         <div class="msg-body">
           <img v-if="msg.image" :src="msg.image" class="chat-image" alt="uploaded" />
           <div v-if="msg.content || msg._streaming" class="bubble">
@@ -189,6 +189,7 @@
 </template>
 
 <script setup>
+import { avatarSrc } from '@/theme'
 import { ref, reactive, computed, onMounted, onActivated, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'

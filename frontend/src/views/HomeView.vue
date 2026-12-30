@@ -7,8 +7,8 @@
 
     <section class="stage" aria-label="爱音的记账提醒">
       <picture>
-        <source media="(max-width: 740px)" srcset="@/assets/decor/anon-small.webp">
-        <img class="anon" src="@/assets/decor/anon.webp" fetchpriority="high" alt="手持吉他拨片的千早爱音">
+        <source media="(max-width: 740px)" :srcset="anon.small">
+        <img class="anon" :src="anon.full" fetchpriority="high" alt="千早爱音">
       </picture>
       <div class="dialogue">
         <span class="name">千早爱音</span>
@@ -45,7 +45,7 @@
       <span v-else class="retry">{{ loading ? '正在读取账本…' : '加载失败，点击重试' }}</span>
     </button>
     <aside v-if="showLlmHint">
-      <img src="@/assets/decor/anon-face.webp" alt="" width="34" height="34">
+      <img :src="anon.face" alt="" width="34" height="34">
       <div>还没配置 AI 模型<small>可选择系统默认模型，开启聊天记账、月报和财务体检。</small></div>
       <el-button size="small" type="primary" @click="openLlmConfig">去配置</el-button>
       <button aria-label="暂不配置" @click="dismissLlmHint">×</button>
@@ -63,6 +63,7 @@
 </template>
 
 <script setup>
+import { anon, current } from '@/theme'
 import { computed, ref, onActivated } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
@@ -126,13 +127,19 @@ const usedPct = computed(() => {
 // 台词只读取速览数据，不给外部模型传递账本，也不等待额外请求。
 const lines = computed(() => {
   const stats = glance.value
+  const encore = {
+    spring: '记完账，一起去看樱花吧♪',
+    summer: '冰汽水的钱也记上了吗？',
+    autumn: '记完账，去踩落叶吧♪',
+    winter: '记完这笔就把手揣回兜里吧♪',
+  }[current.value]
   if (!stats) return ['今天的账，交给我吧！', '练吉他之前先记一笔♪']
   if (stats.budget_remaining != null && stats.budget_remaining < 0) return ['诶，这个月超预算啦！', '一起看看花在哪了吧？']
   if (stats.budget_remaining === 0) return ['这个月的预算刚好用完！', '下次买东西前，先问问我？']
   if (usedPct.value >= 90) return ['这个月的预算快用完啦。', '剩下的日子，一起省着点♪']
-  if (!stats.today_spend) return ['今天还没记支出呢。', '有想让我记下来的事吗？']
-  if (stats.today_spend < 50) return ['诶，今天只花了 ' + fmt(stats.today_spend) + ' 元？', '看来我的理财指导很有效嘛♪']
-  return ['今天已记了 ' + fmt(stats.today_spend) + ' 元。', '还有漏掉的账吗？我来记♪']
+  if (!stats.today_spend) return ['今天还没记支出呢。', encore || '有想让我记下来的事吗？']
+  if (stats.today_spend < 50) return ['诶，今天只花了 ' + fmt(stats.today_spend) + ' 元？', encore || '看来我的理财指导很有效嘛♪']
+  return ['今天已记了 ' + fmt(stats.today_spend) + ' 元。', encore || '还有漏掉的账吗？我来记♪']
 })
 
 // ── 未配置 AI 的温和提示 ──
@@ -177,7 +184,7 @@ h1 svg { color: var(--color-primary); width: 1.1em; height: 1.1em; vertical-alig
 .stage {
   position: relative;
   isolation: isolate;
-  background: url('@/assets/decor/stage.svg') center / 100% 100%, linear-gradient(115deg,#fff6fa,#ffdee7 68%,#fff2f4);
+  background: var(--stage-art) center / 100% 100%, var(--stage-sky);
   border-radius: 20px;
   color: #191b35;
   display: flex;
@@ -207,7 +214,7 @@ h1 svg { color: var(--color-primary); width: 1.1em; height: 1.1em; vertical-alig
   font-size: clamp(17px, 2.6cqw, 34px);
   padding: .16em 1em;
   letter-spacing: .08em;
-  background: linear-gradient(105deg,#e3426b,#d63062);
+  background: var(--stage-label, linear-gradient(105deg,#e3426b,#d63062));
   color: white;
 }
 .name::before, .name::after {

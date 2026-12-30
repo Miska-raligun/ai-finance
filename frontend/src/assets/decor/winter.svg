@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 360" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <pattern id="snow" width="132" height="122" patternUnits="userSpaceOnUse" patternTransform="rotate(20)">
+      <g fill="white"><circle cx="13" cy="12" r="4"/><circle cx="96" cy="74" r="6"/><circle cx="25" cy="88" r="3"/><circle cx="100" cy="20" r="2"/></g>
+    </pattern>
+    <path id="branch" d="M0 0V-40m-10 7 10 9 10-9"/>
+    <g id="flake" fill="none" stroke="#fff" stroke-linecap="round" stroke-width="4">
+      <use href="#branch"/><use href="#branch" transform="rotate(60)"/><use href="#branch" transform="rotate(120)"/><use href="#branch" transform="rotate(180)"/><use href="#branch" transform="rotate(240)"/><use href="#branch" transform="rotate(300)"/>
+    </g>
+  </defs>
+  <path fill="url(#snow)" d="M0 0h1000v360H0z"/>
+  <use href="#flake" transform="translate(318 62) rotate(15)"/><use href="#flake" transform="translate(908 88) rotate(25) scale(1.65)"/><use href="#flake" transform="translate(238 287) rotate(-20) scale(.65)"/>
+  <path d="M0 310q115-63 295 0t308-21 397-2v73H0" fill="#e9f7ff"/>
+  <path d="M0 328q136 42 338-14t401 4 261-11v53H0" fill="white"/>
+</svg>

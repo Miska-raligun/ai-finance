@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 360" preserveAspectRatio="xMidYMid slice">
+  <defs><path id="leaf" d="m0 33-6-26-17 8 5-10-32-18 13-1-6-21 20 10 1-12 14 19 7-39 11 37 14-18-1 14 21-10-7 19 11 2-30 19 5 9-24-8Z"/></defs>
+  <circle cx="414" cy="80" r="63" fill="#fffcdf"/>
+  <path d="M0 278Q121 204 252 266T535 248 1000 195V360H0" fill="#ffcc80"/>
+  <path d="M0 316Q130 264 315 310T671 266 1000 275V360H0" fill="#e78c56" opacity=".62"/>
+  <g fill="#ee7548" opacity=".74">
+    <use href="#leaf" transform="translate(24 31) rotate(-34)"/><use href="#leaf" transform="translate(296 54) rotate(35) scale(.55)"/>
+    <use href="#leaf" transform="translate(893 106) rotate(-30) scale(.65)"/><use href="#leaf" transform="translate(990 32) rotate(20) scale(1.7)"/>
+    <use href="#leaf" transform="translate(238 328) rotate(23) scale(.64)"/>
+  </g>
+  <g fill="#ffb238"><use href="#leaf" transform="translate(62 355) rotate(-18) scale(1.2)"/><use href="#leaf" transform="translate(335 276) rotate(-40) scale(.53)"/><use href="#leaf" transform="translate(432 132) rotate(-38) scale(.4)"/></g>
+</svg>

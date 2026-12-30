@@ -2,6 +2,10 @@
   <div class="login-page">
     <section class="login-card">
       <div class="intro">
+        <picture>
+          <source media="(max-width: 740px)" :srcset="anon.small">
+          <img :src="anon.full" alt="千早爱音">
+        </picture>
         <strong>Anon Finance</strong>
         <p>今天的账，交给爱音吧♪</p>
       </div>
@@ -89,6 +93,7 @@
 </template>
 
 <script setup>
+import { anon } from '@/theme'
 import { ref, onActivated } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -207,10 +212,18 @@ async function onRegister() {
 }
 .intro {
   padding: 44px 30px;
-  background: url('@/assets/decor/anon.webp') 58% bottom / auto 67% no-repeat,
-              url('@/assets/decor/stage.svg') center / cover, #ffe4eb;
+  position: relative;
+  overflow: hidden;
+  background: var(--stage-art) center / cover, var(--stage-sky);
   color: #171931;
   text-align: center;
+}
+.intro img {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-52%);
+  height: 67%;
 }
 .intro strong { font-size: 34px; font-weight: 900; font-style: italic; }
 .intro p { font-size: 19px; font-weight: 700; margin-top: 8px; }
@@ -221,10 +234,8 @@ h1 { color: var(--color-text-strong); font-size: 26px; margin: 0 0 28px; }
   .intro {
     padding: 42px 14px;
     text-align: left;
-    background-image: url('@/assets/decor/anon-small.webp'), url('@/assets/decor/stage.svg');
-    background-size: auto 100%, cover;
-    background-position: right -38px bottom, center;
   }
+  .intro img { height: 100%; left: auto; right: -38px; transform: none; }
   .intro strong { font-size: clamp(16px, 5vw, 24px); }
   .intro p { display: none; }
   .form-pane { padding: 26px; min-height: 405px; }
