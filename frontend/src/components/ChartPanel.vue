@@ -90,7 +90,7 @@ function chartColors() {
 import api from '@/api'
 import { fmtMoney } from '@/utils/format'
 import { use } from 'echarts/core'
-import VChart from 'vue-echarts'
+import VChart from '@/charts'
 import { PieChart, LineChart } from 'echarts/charts'
 import {
   TitleComponent,
@@ -102,7 +102,7 @@ import { CanvasRenderer } from 'echarts/renderers'
 
 use([PieChart, LineChart, TitleComponent, TooltipComponent, LegendComponent, GridComponent, CanvasRenderer])
 
-const props = defineProps({ refreshFlag: Number })
+const props = defineProps({ initialStats: Object, refreshFlag: Number })
 const mode = ref('month')
 const selectedTime = ref()
 const loading = ref(true)
@@ -138,6 +138,7 @@ const fetchChartData = async () => {
   }
 }
 
+let firstLoad = true
 const _doFetchChartData = async () => {
   totalIncome.value = 0
   totalExpense.value = 0
@@ -149,8 +150,13 @@ const _doFetchChartData = async () => {
   if (mode.value === 'month' && time) catParams.month = time
   else if (mode.value === 'year' && time) catParams.year = time
 
+  const stats = props.initialStats
+  const reuse = firstLoad && stats && stats.month === catParams.month && stats.version === props.refreshFlag
+  firstLoad = false
+  const request = async (path, initial) =>
+    (reuse && await initial) || api.get(path, { params: catParams })
   const requests = [
-    api.get('/api/stats/by-category', { params: catParams }),
+    request('/api/stats/by-category', stats?.categories),
     mode.value === 'month'
       ? api.get('/api/stats/daily', { params: { month: time } })
       : (time
@@ -159,7 +165,7 @@ const _doFetchChartData = async () => {
   ]
   // 月度环比 / 年度同比对比数据
   if (mode.value === 'month' && time) {
-    requests.push(api.get('/api/stats/comparison', { params: { month: time } }))
+    requests.push(request('/api/stats/comparison', stats?.comparison))
   } else if (mode.value === 'year' && time) {
     requests.push(api.get('/api/stats/comparison', { params: { year: time } }))
   }

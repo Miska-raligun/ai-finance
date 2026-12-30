@@ -36,7 +36,7 @@
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import api from '@/api'
 import { use } from 'echarts/core'
-import VChart from 'vue-echarts'
+import VChart from '@/charts'
 import { SankeyChart } from 'echarts/charts'
 import { TooltipComponent } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
@@ -44,7 +44,7 @@ import EmptyHint from '@/components/EmptyHint.vue'
 
 use([SankeyChart, TooltipComponent, CanvasRenderer])
 
-const props = defineProps({ refreshFlag: { type: Number, default: 0 } })
+const props = defineProps({ initialStats: Object, refreshFlag: { type: Number, default: 0 } })
 
 const month = ref(new Date().toISOString().slice(0, 7))
 const loading = ref(false)
@@ -165,10 +165,14 @@ const option = computed(() => {
   }
 })
 
+let firstLoad = true
 async function fetchData() {
   loading.value = true
   try {
-    const res = await api.get('/api/stats/by-category', {
+    const stats = props.initialStats
+    const reuse = firstLoad && stats && stats.month === month.value && stats.version === props.refreshFlag
+    firstLoad = false
+    const res = (reuse && await stats.categories) || await api.get('/api/stats/by-category', {
       params: { month: month.value },
       silent: true,
     })

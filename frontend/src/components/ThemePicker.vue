@@ -50,8 +50,8 @@ onBeforeUnmount(() => _mq.removeEventListener('change', _onMq))
 const dialogWidth = computed(() => isMobile.value ? 'calc(100vw - 32px)' : '480px')
 
 const THEMES = [
-  { value: 'default', emoji: '🌴', label: '默认（暖米）',
-    preview: { background: 'linear-gradient(135deg, #f8f8f0, #e6f9f6)', color: '#725d42' } },
+  { value: 'default', emoji: '🌴', label: '默认（湖绿）',
+    preview: { background: 'linear-gradient(135deg, #f4f7f8, #e1f4ef)', color: '#142e39' } },
   { value: 'dark',    emoji: '🌙', label: '夜晚岛屿',
     preview: { background: 'linear-gradient(135deg, #2b2118, #3d3028)', color: '#f0e3cf' } },
   { value: 'spring',  emoji: '🌸', label: '春樱',

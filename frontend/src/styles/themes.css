@@ -1,11 +1,20 @@
 /* ===========================================================================
  * 主题色板预设。
- * 默认是 Animal Island 暖米 + 薄荷青（定义在 App.vue :root 里）。
+ * 默认是 Animal Island 湖绿（定义在 App.vue :root 里）。
  * 这里仅覆盖 :root 变量，body[data-theme="xxx"] 选择器激活。
  * ========================================================================= */
 
+body[data-theme] {
+  --el-color-primary: var(--color-primary);
+  --el-color-primary-light-9: var(--color-primary-light);
+  --el-color-primary-dark-2: var(--color-primary-dark);
+  --el-fill-color-blank: var(--color-surface);
+  --el-text-color-regular: var(--color-text);
+}
+
 /* —— 暗色主题（动森"晚上"）—— */
 body[data-theme="dark"] {
+  --on-primary: #113630;
   --color-bg: #2b2118;
   --color-surface: #3d3028;
   --color-surface-2: #4a3c32;

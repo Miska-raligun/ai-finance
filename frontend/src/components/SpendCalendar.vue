@@ -96,7 +96,7 @@
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import api from '@/api'
 import { use } from 'echarts/core'
-import VChart from 'vue-echarts'
+import VChart from '@/charts'
 import { HeatmapChart } from 'echarts/charts'
 import {
   TooltipComponent, VisualMapComponent, CalendarComponent, TitleComponent,

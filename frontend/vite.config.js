@@ -27,16 +27,4 @@ export default defineConfig({
       '@': '/src'
     }
   },
-  build: {
-    // 大图表库继续单独拆 chunk（vendor-echarts/vendor-chartjs）；
-    // EP 经按需引入后体积已显著缩小，按 rollup 默认即可与主 bundle 自然分裂。
-    rollupOptions: {
-      output: {
-        manualChunks: {
-          'vendor-echarts': ['echarts', 'vue-echarts'],
-          'vendor-chartjs': ['chart.js']
-        }
-      }
-    }
-  }
 })

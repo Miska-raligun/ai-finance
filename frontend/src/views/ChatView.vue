@@ -3,7 +3,7 @@
     <div class="chat-container" ref="chatRef">
       <!-- 欢迎头部 -->
       <div class="chat-header-hint">
-        <span>💬 智能记账助手Anon</span>
+        <span>Anon · 聊天记账</span>
       </div>
 
       <!-- 首次进入聊天页时的骨架屏：避免历史消息抓回前的空白闪烁 -->
@@ -141,7 +141,7 @@
         v-for="q in quickActions"
         :key="q.label"
         class="quick-card"
-        :style="{ background: q.color }"
+        :style="{ '--accent': q.color }"
         :disabled="loading"
         @click="sendQuick(q.text)"
       >
@@ -351,6 +351,8 @@ onActivated(() => {
 
 <style scoped>
 .chat-page {
+  max-width: 940px;
+  margin: auto;
   display: flex;
   flex-direction: column;
   height: calc(100vh - 40px);
@@ -372,7 +374,7 @@ onActivated(() => {
   font-size: 12px;
   color: var(--color-text-muted);
   padding: 4px 12px;
-  background: rgba(37,99,235,0.08);
+  background: var(--color-primary-light);
   border-radius: 20px;
   align-self: center;
   margin-bottom: 4px;
@@ -415,7 +417,7 @@ onActivated(() => {
 }
 .user-avatar {
   background: var(--color-primary);
-  color: #fff;
+  color: var(--on-primary, white);
 }
 
 .bubble {
@@ -429,7 +431,7 @@ onActivated(() => {
 }
 .user .bubble {
   background: var(--color-primary);
-  color: #fff;
+  color: var(--on-primary, white);
   border-bottom-right-radius: 4px;
 }
 .assistant .bubble {
@@ -506,50 +508,22 @@ onActivated(() => {
 }
 .quick-actions::-webkit-scrollbar { display: none; }
 .quick-card {
-  flex-shrink: 0;
+  flex: none;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 4px;
-  padding: 8px 12px 10px;
-  min-width: 78px;
-  border: 2px solid rgba(0,0,0,0.05);
-  border-radius: 16px;
+  gap: 7px;
+  padding: 6px 12px 6px 7px;
+  border: 1px solid var(--color-border-light);
+  border-radius: 24px;
   background: var(--color-surface);
-  color: #3b2419;
-  font-family: inherit;
+  color: var(--color-text);
+  font: inherit;
   cursor: pointer;
-  box-shadow: 0 3px 0 0 var(--shadow-anchor-light);
-  transition: transform 0.18s cubic-bezier(0.25, 1.2, 0.4, 1),
-              box-shadow 0.18s cubic-bezier(0.25, 1.2, 0.4, 1);
 }
-.quick-card:hover:not(:disabled) {
-  transform: translateY(-2px);
-  box-shadow: 0 5px 0 0 var(--shadow-anchor);
-}
-.quick-card:active:not(:disabled) {
-  transform: translateY(2px);
-  box-shadow: 0 1px 0 0 var(--shadow-anchor);
-}
-.quick-card:disabled { opacity: 0.5; cursor: not-allowed; }
-
-.quick-avatar {
-  width: 36px;
-  height: 36px;
-  background: rgba(255,255,255,0.85);
-  border-radius: 50%;
-  padding: 2px;
-}
-.quick-card:hover:not(:disabled) .quick-avatar {
-  animation: animal-wobble 0.6s ease;
-}
-.quick-text {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  white-space: nowrap;
-}
-
+.quick-card:hover:not(:disabled) { border-color: var(--color-primary); }
+.quick-card:disabled { opacity: .5; cursor: not-allowed; }
+.quick-avatar { width: 26px; height: 26px; padding: 2px; background: var(--accent); border-radius: 50%; }
+.quick-text { font-size: 13px; font-weight: 600; }
 /* 图片消息 */
 .bubble-retry-btn {
   display: block;
@@ -640,8 +614,10 @@ onActivated(() => {
 /* 移动端适配 */
 @media (max-width: 768px) {
   .chat-page {
-    height: calc(100dvh - var(--topbar-height) - 0px);
+    height: calc(100dvh - var(--topbar-height) - 24px);
   }
+  .chat-input { margin: 0; padding: 8px; gap: 6px; }
+  .chat-container, .quick-actions { padding-inline: 0; }
   .msg-body { max-width: 85%; }
   .card-fields { grid-template-columns: 1fr; }
   .card-actions { gap: 6px; }

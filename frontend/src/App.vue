@@ -1,42 +1,33 @@
 <!-- src/App.vue -->
 <template>
-  <!-- 全局 SVG defs：Animal Island Modal 有机 blob clip-path -->
-  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
-    <defs>
-      <clipPath id="animal-modal-clip" clipPathUnits="objectBoundingBox">
-        <path d="M0.501,0.005 L0.523,0.005 L0.549,0.006 C0.704,0.01,0.796,0.017,0.825,0.027 L0.827,0.028 C0.872,0.045,0.939,0.044,0.978,0.17 C1,0.254,1,0.365,0.99,0.505 L0.988,0.513 C0.979,0.558,0.971,0.598,0.965,0.633 C0.956,0.689,0.979,0.77,0.964,0.865 C0.953,0.928,0.921,0.966,0.869,0.979 C0.821,0.986,0.773,0.992,0.726,0.995 L0.712,0.996 L0.694,0.997 C0.648,1,0.586,1,0.507,1 L0.501,1 L0.464,1 C0.385,1,0.325,0.998,0.283,0.995 C0.234,0.992,0.184,0.987,0.133,0.979 C0.081,0.966,0.05,0.928,0.039,0.865 C0.023,0.77,0.047,0.689,0.037,0.633 C0.031,0.595,0.023,0.552,0.013,0.505 C-0.006,0.365,-0.002,0.254,0.024,0.17 C0.064,0.045,0.13,0.045,0.174,0.028 L0.175,0.028 C0.204,0.017,0.303,0.009,0.474,0.005 L0.501,0.005"/>
-      </clipPath>
-    </defs>
-  </svg>
-
   <el-container style="height: 100vh; height: 100dvh">
     <!-- PC 侧边栏 -->
     <el-aside v-if="!isMobile && !isBare" width="220px" class="app-aside">
-      <div class="brand brand-link" role="button" title="回到首页" @click="router.push('/home')">
-        <img src="@/assets/decor/tree.svg" class="brand-tree" alt="" aria-hidden="true">
-        <span class="brand-name">智能记账</span>
-      </div>
+      <router-link class="brand" to="/home" title="回到首页">
+        <span class="brand-mark"><AppIcon name="ledger" /></span>
+        <span class="brand-name">Anon 记账</span>
+      </router-link>
       <nav class="side-nav" aria-label="主导航">
         <router-link to="/home" class="nav-item" :class="{ active: route.path === '/home' }" :aria-current="route.path === '/home' ? 'page' : null">
-          <img src="@/assets/decor/tree.svg" class="nav-icon nav-avatar" alt="" aria-hidden="true"> 首页
+          <AppIcon name="home" /> 首页
         </router-link>
         <router-link to="/chat" class="nav-item" :class="{ active: route.path === '/chat' }" :aria-current="route.path === '/chat' ? 'page' : null">
-          <img :src="iconBunny" class="nav-icon nav-avatar" alt="" aria-hidden="true"> 聊天记账
+          <AppIcon name="chat" /> 聊天记账
         </router-link>
         <router-link to="/ledger" class="nav-item" :class="{ active: route.path === '/ledger' }" :aria-current="route.path === '/ledger' ? 'page' : null">
-          <img :src="iconShiba" class="nav-icon nav-avatar" alt="" aria-hidden="true"> 账本管理
+          <AppIcon name="ledger" /> 账本管理
         </router-link>
         <router-link to="/investment" class="nav-item" :class="{ active: route.path === '/investment' }" :aria-current="route.path === '/investment' ? 'page' : null">
-          <img :src="iconOwl" class="nav-icon nav-avatar" alt="" aria-hidden="true"> 投资理财
+          <AppIcon name="investment" /> 投资理财
         </router-link>
         <router-link to="/reports" class="nav-item" :class="{ active: route.path === '/reports' }" :aria-current="route.path === '/reports' ? 'page' : null">
-          <img :src="iconBeaver" class="nav-icon nav-avatar" alt="" aria-hidden="true"> 月度报告
+          <AppIcon name="reports" /> 月度报告
         </router-link>
         <router-link to="/travel" class="nav-item" :class="{ active: route.path === '/travel' }" :aria-current="route.path === '/travel' ? 'page' : null">
-          <span class="nav-icon nav-emoji" aria-hidden="true">🧳</span> 旅行计划
+          <AppIcon name="travel" /> 旅行计划
         </router-link>
         <router-link v-if="isAdmin" to="/admin" class="nav-item" :class="{ active: route.path === '/admin' }" :aria-current="route.path === '/admin' ? 'page' : null">
-          <img :src="iconFox" class="nav-icon nav-avatar" alt="" aria-hidden="true"> 用户管理
+          <AppIcon name="admin" /> 用户管理
         </router-link>
       </nav>
 
@@ -68,18 +59,18 @@
           <div class="user-name">{{ username }}</div>
         </div>
         <div class="side-actions">
-          <button class="side-btn primary" @click="showDecisionHelper = true">💭 买之前问一下</button>
-          <button class="side-btn" @click="showCheckup = true">🩺 财务体检</button>
+          <button class="side-btn primary" @click="showDecisionHelper = true"><AppIcon name="chat" /> 买之前问一下</button>
+          <button class="side-btn" @click="showCheckup = true"><AppIcon name="check" /> 财务体检</button>
           <!-- 两个不常用的入口并排,侧栏高度不变 -->
           <div class="side-row">
-            <button class="side-btn" @click="showThemePicker = true">🎨 主题</button>
-            <button class="side-btn" @click="showApiTokens = true">🔑 令牌</button>
+            <button class="side-btn" @click="showThemePicker = true"><AppIcon name="theme" /> 主题</button>
+            <button class="side-btn" @click="showApiTokens = true"><AppIcon name="key" /> 令牌</button>
           </div>
-          <button class="side-btn" @click="openConfigPanel">⚙️ 模型配置</button>
-          <button class="side-btn danger" @click="logout">🚪 退出登录</button>
+          <button class="side-btn" @click="openConfigPanel"><AppIcon name="config" /> 模型配置</button>
+          <button class="side-btn danger" @click="logout"><AppIcon name="exit" /> 退出登录</button>
         </div>
         <!-- 海浪条带：sidebar 底部装饰 -->
-        <div class="side-wave" aria-hidden="true"></div>
+
       </div>
     </el-aside>
 
@@ -94,30 +85,30 @@
     >
       <div class="app-aside drawer-inner">
         <div class="brand">
-          <img src="@/assets/decor/tree.svg" class="brand-tree" alt="" aria-hidden="true">
-          <span class="brand-name">智能记账</span>
+          <span class="brand-mark"><AppIcon name="ledger" /></span>
+          <span class="brand-name">Anon 记账</span>
         </div>
         <nav class="side-nav">
           <router-link to="/home" class="nav-item" :class="{ active: route.path === '/home' }" @click="showDrawer=false">
-            <img src="@/assets/decor/tree.svg" class="nav-icon nav-avatar" alt="" aria-hidden="true"> 首页
+            <AppIcon name="home" /> 首页
           </router-link>
           <router-link to="/chat" class="nav-item" :class="{ active: route.path === '/chat' }" @click="showDrawer=false">
-            <img :src="iconBunny" class="nav-icon nav-avatar" alt="" aria-hidden="true"> 聊天记账
+            <AppIcon name="chat" /> 聊天记账
           </router-link>
           <router-link to="/ledger" class="nav-item" :class="{ active: route.path === '/ledger' }" @click="showDrawer=false">
-            <img :src="iconShiba" class="nav-icon nav-avatar" alt="" aria-hidden="true"> 账本管理
+            <AppIcon name="ledger" /> 账本管理
           </router-link>
           <router-link to="/investment" class="nav-item" :class="{ active: route.path === '/investment' }" @click="showDrawer=false">
-            <img :src="iconOwl" class="nav-icon nav-avatar" alt="" aria-hidden="true"> 投资理财
+            <AppIcon name="investment" /> 投资理财
           </router-link>
           <router-link to="/reports" class="nav-item" :class="{ active: route.path === '/reports' }" @click="showDrawer=false">
-            <img :src="iconBeaver" class="nav-icon nav-avatar" alt="" aria-hidden="true"> 月度报告
+            <AppIcon name="reports" /> 月度报告
           </router-link>
           <router-link to="/travel" class="nav-item" :class="{ active: route.path === '/travel' }" @click="showDrawer=false">
-            <span class="nav-icon nav-emoji" aria-hidden="true">🧳</span> 旅行计划
+            <AppIcon name="travel" /> 旅行计划
           </router-link>
           <router-link v-if="isAdmin" to="/admin" class="nav-item" :class="{ active: route.path === '/admin' }" @click="showDrawer=false">
-            <img :src="iconFox" class="nav-icon nav-avatar" alt="" aria-hidden="true"> 用户管理
+            <AppIcon name="admin" /> 用户管理
           </router-link>
         </nav>
 
@@ -142,13 +133,13 @@
           </div>
           <div class="side-actions">
             <div class="side-row">
-              <button class="side-btn" @click="showThemePicker = true; showDrawer=false">🎨 主题</button>
-              <button class="side-btn" @click="showApiTokens = true; showDrawer=false">🔑 令牌</button>
+              <button class="side-btn" @click="showThemePicker = true; showDrawer=false"><AppIcon name="theme" /> 主题</button>
+              <button class="side-btn" @click="showApiTokens = true; showDrawer=false"><AppIcon name="key" /> 令牌</button>
             </div>
-            <button class="side-btn" @click="openConfigPanel(); showDrawer=false">⚙️ 模型配置</button>
-            <button class="side-btn danger" @click="logout">🚪 退出登录</button>
+            <button class="side-btn" @click="openConfigPanel(); showDrawer=false"><AppIcon name="config" /> 模型配置</button>
+            <button class="side-btn danger" @click="logout"><AppIcon name="exit" /> 退出登录</button>
           </div>
-          <div class="side-wave" aria-hidden="true"></div>
+
         </div>
       </div>
     </el-drawer>
@@ -163,13 +154,13 @@
           @click="showCheckup = true"
           aria-label="财务体检"
           title="财务体检"
-        >🩺</button>
+        ><AppIcon name="check" /></button>
         <button
           class="topbar-decide-btn"
           @click="showDecisionHelper = true"
           aria-label="买之前问一下"
           title="买之前问一下"
-        >💭</button>
+        ><AppIcon name="chat" /></button>
         <div class="topbar-user">{{ username.slice(0, 1).toUpperCase() }}</div>
       </header>
 
@@ -222,10 +213,10 @@
         <DecisionHelper v-model="showDecisionHelper" />
 
         <!-- 接入令牌：给 MCP 等外部系统用 -->
-        <ApiTokens v-model="showApiTokens" />
+        <ApiTokens v-if="showApiTokensMounted" v-model="showApiTokens" />
 
         <!-- 财务体检：健康分 + 四维 + 趋势 -->
-        <FinancialCheckup v-model="showCheckup" />
+        <FinancialCheckup v-if="showCheckupMounted" v-model="showCheckup" />
       </el-main>
     </el-container>
   </el-container>
@@ -233,17 +224,12 @@
 
 <script setup>
 import { useRoute, useRouter } from 'vue-router'
-import { ref, computed, watchEffect, onMounted, watch, onBeforeUnmount, onErrorCaptured, defineAsyncComponent } from 'vue'
+import { ref, computed, onMounted, watch, onBeforeUnmount, onErrorCaptured, defineAsyncComponent } from 'vue'
 import { storeToRefs } from 'pinia'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/stores/user'
 import bus from '@/event-bus'
-// 原创小动物头像 — 替代 sidebar nav 与 Phone 磁贴的 emoji，避免任天堂版权问题
-import iconBunny from '@/assets/decor/avatars/bunny.svg'
-import iconShiba from '@/assets/decor/avatars/shiba.svg'
-import iconOwl from '@/assets/decor/avatars/owl.svg'
-import iconBeaver from '@/assets/decor/avatars/beaver.svg'
-import iconFox from '@/assets/decor/avatars/fox.svg'
+import AppIcon from '@/components/AppIcon.vue'
 import ThemePicker from '@/components/ThemePicker.vue'
 import DecisionHelper from '@/components/DecisionHelper.vue'
 // 接入令牌弹窗不常用,按需加载
@@ -270,6 +256,7 @@ const { isAdmin } = storeToRefs(userStore)
 const username = computed(() => userStore.username)
 const topbarTitle = computed(() => {
   const map = {
+    '/travel': '旅行计划',
     '/chat': '聊天记账',
     '/ledger': '账本管理',
     '/investment': '投资理财',
@@ -279,12 +266,15 @@ const topbarTitle = computed(() => {
   return map[route.path] || '智能记账'
 })
 
-const active = ref(route.path)
 const showConfig = ref(false)
 const showThemePicker = ref(false)
 const showDecisionHelper = ref(false)
 const showApiTokens = ref(false)
+const showApiTokensMounted = ref(false)
+watch(showApiTokens, open => { if (open) showApiTokensMounted.value = true })
 const showCheckup = ref(false)
+const showCheckupMounted = ref(false)
+watch(showCheckup, open => { if (open) showCheckupMounted.value = true })
 const llmUrl = ref('')
 const llmKey = ref('')
 const llmModel = ref('')
@@ -345,9 +335,8 @@ onBeforeUnmount(() => {
   if (_resizeTimer) clearTimeout(_resizeTimer)
 })
 
-watchEffect(() => { active.value = route.path })
 
-onMounted(() => { if (!isBare.value) userStore.fetchMe() })
+// 首次导航和后续页面切换走同一身份检查。
 watch(() => route.path, () => { if (!isBare.value) userStore.fetchMe() })
 
 // 未配置 LLM 不再强弹模态框拦路(首页会显示温和的提示条,见 HomeView);
@@ -456,26 +445,25 @@ if (typeof window !== 'undefined') {
 </script>
 
 <style>
-/* ===== 全局 CSS 变量（Animal Island 设计令牌） =====
-   暖米底 + 薄荷青 + 棕褐文字；Pill 圆角 + 3D 偏移阴影。 */
+/* 默认配色与组件令牌 */
 :root {
   /* 背景 / 表面 */
-  --color-bg: #f8f8f0;
-  --color-surface: rgb(247, 243, 223);
-  --color-surface-2: #f0ece2;
+  --color-bg: #f4f7f8;
+  --color-surface: #fff;
+  --color-surface-2: #edf3f4;
   /* 文字 */
-  --color-text: #725d42;
-  --color-text-strong: #794f27;
-  --color-text-muted: #9f927d;
-  --color-text-disabled: #c4b89e;
+  --color-text: #304653;
+  --color-text-strong: #142e39;
+  --color-text-muted: #627483;
+  --color-text-disabled: #788b95;
   /* 薄荷青强调 */
-  --color-primary: #19c8b9;
-  --color-primary-dark: #11a89b;
-  --color-primary-hover: #3dd4c6;
-  --color-primary-light: #e6f9f6;
+  --color-primary: #08796d;
+  --color-primary-dark: #056259;
+  --color-primary-hover: #096b61;
+  --color-primary-light: #e1f4ef;
   /* 沙边 */
-  --color-border: #c4b89e;
-  --color-border-light: #d4c9b4;
+  --color-border: #c8d6dc;
+  --color-border-light: #dfe8eb;
   /* 状态色（动森色板） */
   --color-success: #6fba2c;
   --color-success-active: #5a9e1e;
@@ -490,25 +478,25 @@ if (typeof window !== 'undefined') {
   --color-down: #15803D;
   /* 3D 偏移阴影锚色 */
   --shadow-anchor: #bdaea0;
-  --shadow-anchor-light: #d4c9b4;
+  --shadow-anchor-light: #dfe8eb;
   /* 卡片柔阴影 */
-  --shadow-card: 0 4px 10px rgba(107, 92, 67, 0.18);
-  --shadow-card-hover: 0 8px 24px rgba(114, 93, 66, 0.22);
+  --shadow-card: 0 3px 12px rgb(22 55 65 / 4%);
+  --shadow-card-hover: 0 8px 24px rgb(22 55 65 / 10%);
   /* 圆角 */
   --radius-pill: 50px;
-  --radius-card: 20px;
-  --radius-card-organic: 40px 35px 45px 38px / 38px 45px 35px 40px;
+  --radius-card: 16px;
+  --radius-card-organic: 18px;
   --radius-tile: 12px;
-  --radius-tile-large: 45px;
+  --radius-tile-large: 22px;
   /* 布局 */
   --topbar-height: 56px;
 
   /* === 映射到 Element Plus 内部 CSS 变量，避免逐组件 override === */
   --el-color-primary: var(--color-primary);
-  --el-color-primary-light-3: #4cd4c7;
-  --el-color-primary-light-5: #80dfd6;
-  --el-color-primary-light-7: #b3eae3;
-  --el-color-primary-light-8: #cbf0eb;
+  --el-color-primary-light-3: #40998e;
+  --el-color-primary-light-5: #79bcb3;
+  --el-color-primary-light-7: #acd9d3;
+  --el-color-primary-light-8: #cae7e3;
   --el-color-primary-light-9: var(--color-primary-light);
   --el-color-primary-dark-2: var(--color-primary-dark);
   --el-color-success: var(--color-success);
@@ -521,7 +509,7 @@ if (typeof window !== 'undefined') {
   --el-text-color-placeholder: var(--color-text-disabled);
   --el-border-color: var(--color-border);
   --el-border-color-light: var(--color-border-light);
-  --el-border-color-lighter: #e0d6bf;
+  --el-border-color-lighter: #e7edef;
   --el-bg-color: var(--color-surface);
   --el-bg-color-page: var(--color-bg);
   --el-bg-color-overlay: var(--color-surface);
@@ -544,193 +532,103 @@ body {
   font-weight: 500;
   letter-spacing: 0.01em;
   background: var(--color-bg);
-  /* 三层叠加背景：
-     1. 暖米底色（var(--color-bg)）已设
-     2. 浅色动森图案（叶子 / 贝壳 / 星 / 圆点）大面积平铺
-     3. 极淡棕色颗粒点提供"纸张"质感 */
-  background-image:
-    url('./assets/decor/pattern.svg'),
-    radial-gradient(circle, rgba(114, 93, 66, 0.06) 1.2px, transparent 1.4px),
-    radial-gradient(circle, rgba(114, 93, 66, 0.04) 1px, transparent 1.2px);
-  background-size: 240px 240px, 24px 24px, 36px 36px;
-  background-position: 0 0, 0 0, 12px 12px;
-  background-repeat: repeat, repeat, repeat;
-  background-attachment: fixed, scroll, scroll;
   color: var(--color-text);
   -webkit-font-smoothing: antialiased;
 }
 
-/* 全局 emoji wobble：hover 摇头小动画，给所有 .nav-icon / .brand-icon /
-   .home-avatar / .tile-emoji 等装饰元素增加可爱感。降级到 prefers-reduced-motion */
-@keyframes animal-wobble {
-  0%, 100% { transform: rotate(0deg); }
-  25% { transform: rotate(-8deg); }
-  75% { transform: rotate(8deg); }
+/* 离场无需等待动画，下一页可立即挂载并请求数据。 */
+@media (prefers-reduced-motion: no-preference) {
+  .page-enter-active { animation: page-enter .15s ease-out; }
+  @keyframes page-enter { from { opacity: .55; } }
 }
-.nav-icon,
-.brand-icon,
-.tile-emoji,
-.chip-label::before {
-  display: inline-block;
-  transform-origin: center;
+.el-main .page-title {
+  margin: 0;
+  font-size: clamp(20px, 2vw, 26px);
+  font-weight: 750;
+  color: var(--color-text-strong);
 }
-.nav-item:hover .nav-icon,
-.phone-tile:hover .tile-emoji {
-  animation: animal-wobble 0.6s ease;
+.el-main > :is(.ledger-page, .reports-page, .invest-page, .admin-page, .travel-page) {
+  max-width: 1440px;
+  margin-inline: auto;
 }
-@media (prefers-reduced-motion: reduce) {
-  .nav-item:hover .nav-icon,
-  .phone-tile:hover .tile-emoji {
-    animation: none;
-  }
-}
-
-/* ===== 路由切换动画：fade + 轻微下移 + 弹性曲线 =====
-   离场 200ms 较快不打断用户；进场 320ms 拉慢一点带回弹感 */
-.page-enter-active {
-  animation: page-enter 0.32s cubic-bezier(0.25, 1.2, 0.4, 1);
-}
-.page-leave-active {
-  animation: page-leave 0.18s ease-out;
-}
-@keyframes page-enter {
-  0% { opacity: 0; transform: translateY(14px) scale(0.985); }
-  100% { opacity: 1; transform: none; }
-}
-@keyframes page-leave {
-  0% { opacity: 1; }
-  100% { opacity: 0; transform: translateY(-6px); }
-}
-
-/* 容器级错峰弹入：给 .animal-pop 标记的元素分配 --i 序号 */
-@keyframes animal-pop-in {
-  0% { opacity: 0; transform: translateY(12px) scale(0.94); }
-  60% { transform: translateY(-2px) scale(1.01); }
-  100% { opacity: 1; transform: none; }
-}
-.animal-pop {
-  animation: animal-pop-in 0.42s cubic-bezier(0.25, 1.2, 0.4, 1) both;
-  animation-delay: calc(var(--i, 0) * 60ms);
-}
-@media (prefers-reduced-motion: reduce) {
-  .page-enter-active,
-  .page-leave-active,
-  .animal-pop { animation: none !important; }
-}
-
-/* 页面标题底部装饰：薄荷青虚线 / 小波浪条
-   .page-title 在多个 view 已存在；通过 ::after 加 12px 高的小波浪 */
-.page-title {
-  position: relative;
-  display: inline-block;
-  padding-bottom: 8px;
-}
-.page-title::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -2px;
-  height: 8px;
-  background:
-    radial-gradient(circle at 50% 0%, transparent 0 3.5px, var(--color-primary) 3.5px 5px, transparent 5px),
-    radial-gradient(circle at 50% 0%, transparent 0 2.5px, var(--color-primary-light) 2.5px 4px, transparent 4px);
-  background-size: 14px 8px, 14px 8px;
-  background-position: 0 0, 7px 0;
-  background-repeat: repeat-x;
-  opacity: 0.85;
-}
-
-/* ===== 全局 Element Plus 覆盖 ===== */
-.el-card {
-  border-radius: var(--radius-card) !important;
-  border: 1px solid var(--color-border) !important;
-  box-shadow: var(--shadow-card) !important;
-  background: var(--color-surface) !important;
-}
-.el-card__header {
-  font-weight: 600;
-  font-size: 15px;
-  color: var(--color-text);
-  border-bottom: 1px solid var(--color-border) !important;
-  padding: 14px 18px !important;
-}
-.el-card__body {
-  padding: 18px !important;
-}
-.el-button--primary {
-  background: var(--color-primary) !important;
-  border-color: var(--color-primary) !important;
-}
-.el-button--primary:hover,
-.el-button--primary:focus {
-  background: var(--color-primary-dark) !important;
-  border-color: var(--color-primary-dark) !important;
-}
-.el-tabs__item.is-active { color: var(--color-primary) !important; }
-.el-tabs__active-bar { background: var(--color-primary) !important; }
-.el-tabs__item:hover { color: var(--color-primary) !important; }
-
-/* el-main */
+.el-main .page-header { flex-wrap: wrap; gap: 12px; }
 .el-main {
-  /* 不能再用实色，否则会盖住 body 的动森装饰图案 */
+
   background: transparent;
   padding: 20px;
   overflow-y: auto;
   overflow-x: hidden;
 }
 .el-main.has-topbar {
-  padding-top: calc(var(--topbar-height) + 12px);
+  padding: calc(var(--topbar-height) + 12px) 14px 12px;
 }
 /* 无外壳页面（登录 / 公开分享）自己铺满整屏：去掉 el-main 的 20px 内边距，
    否则满宽头图会被框在一圈留白里，登录页也会因为双层 padding 多出滚动条。 */
 .el-main.bare-main { padding: 0; }
 
-/* ===== 侧边栏（蓝色调浅色） ===== */
+/* 桌面侧栏与移动抽屉共享导航样式 */
 .app-aside {
-  background: var(--color-primary-light);
+  background: var(--color-surface);
+  border-right: 1px solid var(--color-border-light);
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow-y: auto;
   flex-shrink: 0;
-  box-shadow: 2px 0 8px rgba(37,99,235,0.08);
 }
-.drawer-inner {
-  height: 100%;
-}
-
+.drawer-inner { height: 100%; }
 .brand {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 18px 18px 14px;
-  margin-bottom: 4px;
-}
-.brand-link { cursor: pointer; }
-.brand-link:hover .brand-tree { transform: rotate(-6deg) scale(1.06); }
-.brand-icon { font-size: 22px; }
-.brand-tree {
-  height: 40px;
-  width: auto;
-  filter: drop-shadow(0 2px 2px rgba(0,0,0,0.1));
-  flex-shrink: 0;
-}
-.brand-name {
-  font-size: 16px;
-  font-weight: 800;
+  gap: 12px;
+  padding: 24px 22px;
   color: var(--color-text-strong);
-  letter-spacing: 0.05em;
+  font-weight: 850;
+  font-size: 19px;
+  text-decoration: none;
 }
-
-.side-nav {
-  flex: 0 0 auto;
-  padding: 12px 14px 4px;
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: var(--color-primary);
+  color: var(--on-primary, white);
+}
+.side-nav, .side-actions {
+  display: grid;
+  gap: 4px;
+  padding: 0 14px;
+}
+.side-nav { flex-shrink: 0; }
+.nav-item, .side-btn {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 14px;
+  color: var(--color-text);
+  text-decoration: none;
+  padding: 12px 15px;
+  border-radius: 11px;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
 }
-
+.nav-item:hover, .side-btn:hover { background: var(--color-surface-2); }
+.nav-item.active, .side-btn.primary {
+  background: var(--color-primary-light);
+  color: var(--color-primary-dark);
+}
+.nav-item.active { font-weight: 800; }
+.side-footer { padding: 12px 0; border-top: 1px solid var(--color-border-light); }
+.side-btn { font-size: 13px; padding: 8px 12px; gap: 10px; }
+.side-btn svg { width: 17px; height: 17px; }
+.side-btn.danger { color: var(--color-error); }
+.side-row { display: flex; }
+.side-row button { flex: 1; }
+.user-info { padding: 0 24px; }
 /* 中间装饰区。overflow:hidden 兜底——无论贴士多长都不允许压到下方
    footer 的用户名/按钮区;正常情况由行数钳制 + 高度媒体查询保证不触发裁切 */
 .side-mid {
@@ -829,7 +727,7 @@ body {
   background: linear-gradient(135deg, var(--color-primary-light), var(--color-surface));
   border-radius: 16px;
   border: 2px solid var(--color-border-light);
-  box-shadow: 0 3px 0 0 var(--shadow-anchor-light);
+  box-shadow: var(--shadow-card);
 }
 .clock-time {
   font-size: 22px;
@@ -844,106 +742,18 @@ body {
   font-weight: 600;
 }
 
-/* ── 竖向空间分级收纳(PC 侧边栏) ──
-   brand+nav+footer 固定内容实测 ≈720px,贴士(3 行钳制)≈85px、时钟 ≈80px。
-   矮视口按优先级让路:先缩海浪 → 收时钟 → 收贴士 → 整栏可滚动。
-   阈值都留了 ~20px 余量,保证贴士永远不会和 footer 的用户名挤在一起 */
-@media (max-height: 940px) {
-  .side-wave { height: 34px; background-size: 150px 34px; margin-top: 10px; }
-  .side-mid { gap: 8px; }
-}
-@media (max-height: 890px) {
+@media (max-height: 900px) {
   .side-clock { display: none; }
-}
-/* 紧凑模式:优先压缩品牌/导航/按钮的留白来保贴士(Anon 的小发言是招牌,
-   能不砍就不砍),同时贴士降到 2 行 */
-@media (max-height: 840px) {
-  .brand { padding: 10px 18px 8px; margin-bottom: 0; }
-  .side-nav { gap: 4px; padding: 8px 14px 4px; }
-  .nav-item { padding: 7px 12px; }
-  .side-footer { padding-top: 8px; }
-  .side-actions { gap: 4px; }
-  .user-info { margin-bottom: 8px; }
+  .brand { padding-block: 16px; }
+  .nav-item { padding-block: 9px; }
   .side-tip-text { -webkit-line-clamp: 2; }
 }
-@media (max-height: 750px) {
-  /* 紧凑完仍放不下(<750px 的桌面视口不多见):收贴士 + 整栏可滚动兜底。
-     注意 :not(.drawer-inner) 隔离——手机抽屉的高度阈值单独管理(见下),
-     不能被 PC 的规则连带误杀(真机浏览器视口普遍 650-750px) */
+@media (max-height: 760px) {
+  .app-aside:not(.drawer-inner) .side-mid { min-height: 0; padding: 0; }
   .app-aside:not(.drawer-inner) .side-tip { display: none; }
-  .app-aside:not(.drawer-inner) { overflow-y: auto; }
+  .side-actions { gap: 0; }
 }
-
-/* ── 移动端抽屉:时钟是纯装饰(手机自带时钟),直接不放;贴士钳到 2 行。
-   抽屉固定内容 ≈600px,贴士到 ~660px 视口都放得下——真机浏览器扣掉
-   地址栏一般还有 650-750px,正常都能看到贴士;只有横屏才收 ── */
 .drawer-inner .side-clock { display: none; }
-.drawer-inner .side-tip-text { -webkit-line-clamp: 2; }
-.drawer-inner .side-wave { height: 32px; background-size: 150px 32px; margin-top: 10px; }
-@media (max-height: 620px) {
-  .drawer-inner .side-tip { display: none; }
-  .drawer-inner { overflow-y: auto; }
-}
-.nav-item {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  width: 100%;
-  padding: 9px 12px;
-  border-radius: 10px;
-  border: 1.5px solid var(--color-primary);
-  color: var(--color-primary);
-  background: #fff;
-  text-decoration: none;
-  font-size: 14px;
-  font-weight: 600;
-  transition: background 0.15s, color 0.15s, box-shadow 0.15s;
-  box-shadow: none;
-}
-.nav-item:hover {
-  background: var(--color-primary-light);
-  color: var(--color-primary);
-}
-.nav-item.active {
-  background: var(--color-primary);
-  color: #fff;
-  border-color: var(--color-primary);
-  box-shadow: 0 2px 8px rgba(37,99,235,0.25);
-  font-weight: 700;
-}
-.nav-icon { font-size: 15px; }
-.nav-avatar {
-  width: 28px;
-  height: 28px;
-  vertical-align: middle;
-  flex-shrink: 0;
-  background: #fff;
-  border-radius: 50%;
-  padding: 1px;
-  box-shadow: 0 2px 0 0 var(--shadow-anchor-light);
-  transition: transform 0.2s ease;
-}
-.nav-item.active .nav-avatar {
-  background: rgba(255, 255, 255, 0.95);
-  box-shadow: 0 2px 0 0 rgba(0,0,0,0.15);
-}
-.nav-item:hover .nav-avatar {
-  transform: scale(1.1) rotate(-5deg);
-}
-
-.side-footer {
-  padding: 14px 10px 0;
-  margin-top: 4px;
-  position: relative;
-}
-/* 海浪条带：sidebar 底部，宽度撑满，重复平铺 */
-.side-wave {
-  margin: 16px -18px 0;
-  height: 60px;
-  background: url('@/assets/decor/wave.svg') repeat-x bottom / 180px 60px;
-  pointer-events: none;
-}
 .user-info {
   display: flex;
   align-items: center;
@@ -971,67 +781,6 @@ body {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.side-actions {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 0 4px;
-}
-.side-row {
-  display: flex;
-  gap: 6px;
-  width: 100%;
-}
-.side-row .side-btn { flex: 1; min-width: 0; padding-left: 6px; padding-right: 6px; }
-.side-btn {
-  width: 100%;
-  padding: 9px 12px;
-  border-radius: 10px;
-  border: 1.5px solid var(--color-primary);
-  background: #fff;
-  color: var(--color-primary);
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.15s, color 0.15s;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-}
-.side-btn:hover {
-  background: var(--color-primary-light);
-  color: var(--color-primary);
-}
-.side-btn.primary {
-  background: var(--color-primary);
-  color: #fff;
-  border-color: var(--color-primary);
-  box-shadow: 0 3px 0 0 var(--shadow-anchor, #bdaea0);
-}
-.side-btn.primary:hover {
-  background: var(--color-primary-dark);
-  color: #fff;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 0 0 var(--shadow-anchor, #bdaea0);
-}
-.side-btn.primary:active {
-  transform: translateY(2px);
-  box-shadow: 0 1px 0 0 var(--shadow-anchor, #bdaea0);
-}
-.side-btn.danger {
-  border-color: #ef4444;
-  color: #ef4444;
-  background: #fff;
-}
-.side-btn.danger:hover {
-  background: #fee2e2;
-  color: #dc2626;
-  border-color: #dc2626;
-}
-
-/* ===== 移动端顶栏（浅色） ===== */
 .mobile-topbar {
   position: fixed;
   top: 0;
@@ -1070,8 +819,6 @@ body {
   width: 36px;
   height: 36px;
   margin-right: 6px;
-  background: var(--color-primary);
-  color: #fff;
   border: none;
   border-radius: 50%;
   font-size: 18px;
@@ -1080,21 +827,10 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 3px 0 0 var(--shadow-anchor, #bdaea0);
-  transition: transform 0.15s, box-shadow 0.15s;
+  background: var(--color-primary-light);
+  color: var(--color-primary-dark);
 }
-.topbar-decide-btn:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 0 0 var(--shadow-anchor, #bdaea0);
-}
-.topbar-decide-btn:active {
-  transform: translateY(2px);
-  box-shadow: 0 1px 0 0 var(--shadow-anchor, #bdaea0);
-}
-.topbar-decide-btn.checkup {
-  background: var(--color-warning, #f5c31c);
-}
-
+.topbar-decide-btn:hover { background: var(--color-surface-2); }
 .topbar-user {
   width: 30px;
   height: 30px;

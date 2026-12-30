@@ -49,10 +49,6 @@ window.addEventListener('vite:preloadError', (event) => {
   event.preventDefault()
   window.location.reload()
 })
-// ECharts 全局主题注册：让所有 echarts 实例默认走动森配色
-import * as echarts from 'echarts/core'
-import { ANIMAL_ECHARTS_THEME } from '@/echarts-theme'
-echarts.registerTheme('animal', ANIMAL_ECHARTS_THEME)
 // 与 axios 共享 CSRF token 状态：cookie 通道在某些 vite proxy 配置下会被
 // 吞掉，header 通道是必传的，统一从 api.js 维护的内存 token 读。
 import { getCsrfToken, rememberCsrfToken, CSRF_HEADER } from '@/api'

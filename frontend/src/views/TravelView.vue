@@ -2,7 +2,7 @@
   <!-- accent 作用域只在这一层:外壳仍是应用统一风格,内容区按行程主题换色 -->
   <div class="travel-page" :style="accentVars">
     <div class="page-header">
-      <h2 class="page-title">🧳 旅行计划</h2>
+      <h2 class="page-title">旅行计划</h2>
       <div class="page-header-actions">
         <el-select
           v-if="trips.length"
@@ -335,7 +335,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, watch, onMounted, onBeforeUnmount } from 'vue'
+import { ref, reactive, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api from '@/api'
 import TripCalendar from '@/components/TripCalendar.vue'
@@ -600,9 +600,10 @@ async function loadTrip(id = currentTripId.value) {
 
 // 选择器、新建、AI 生成完……所有换行程的路径都只改这个 id,加载只有这一处。
 // 以前每条路径各自 loadTrips + loadTrip,顺序稍有不同就会互相盖。
+let selectionRequest
 watch(currentTripId, (id) => {
   showDrawer.value = false
-  loadTrip(id).catch(() => { /* 拦截器已提示 */ })
+  selectionRequest = loadTrip(id).catch(() => { /* 拦截器已提示 */ })
 })
 
 async function createTrip() {
@@ -733,9 +734,9 @@ async function copyShare() {
 onMounted(async () => {
   try {
     await loadTrips()
-    // currentTripId 从 null 变成某个 id 会触发 watcher;
-    // 等它一下,免得"列表出来了、内容还是空的"闪一下
-    if (currentTripId.value) await loadTrip()
+    // 等待选择器的 watcher 启动并完成首个详情请求，避免重复加载。
+    await nextTick()
+    await selectionRequest
   } finally {
     loading.value = false
   }
@@ -764,16 +765,16 @@ onBeforeUnmount(() => clearTimeout(jobTimer))
 
 .page-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .page-title { font-size: 20px; font-weight: 700; color: var(--color-text); }
-.page-header-actions { display: flex; align-items: center; gap: 8px; }
-.trip-select { min-width: 190px; }
+.page-header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.trip-select { width: 220px; max-width: 100%; }
 
 .trip-hero {
   margin: 14px 0 16px;
   padding: 16px 20px;
-  border-radius: var(--radius-tile-large, 20px);
+  border-radius: var(--radius-card);
   background: var(--trip-accent-weak);
-  border: 2px solid var(--trip-accent);
-  box-shadow: 0 4px 0 0 var(--shadow-anchor);
+  border: 1px solid var(--trip-accent);
+  box-shadow: var(--shadow-card);
   display: flex; align-items: center; justify-content: space-between; gap: 16px;
 }
 .hero-code {
@@ -801,8 +802,8 @@ onBeforeUnmount(() => clearTimeout(jobTimer))
 .trip-cal, .trip-detail {
   background: var(--color-surface);
   border: 2px solid var(--color-border-light);
-  border-radius: var(--radius-tile-large, 20px);
-  box-shadow: 0 4px 0 0 var(--shadow-anchor-light);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
   padding: 14px;
 }
 
@@ -812,7 +813,7 @@ onBeforeUnmount(() => clearTimeout(jobTimer))
   background: var(--color-surface); color: var(--color-text-muted);
   font: inherit; font-size: 13px; font-weight: 700;
   padding: 5px 16px; border-radius: 999px; cursor: pointer;
-  box-shadow: 0 2px 0 0 var(--shadow-anchor-light);
+  box-shadow: var(--shadow-card);
 }
 .trip-tab.on {
   background: var(--trip-accent); border-color: var(--trip-accent); color: #fff;
@@ -820,8 +821,8 @@ onBeforeUnmount(() => clearTimeout(jobTimer))
 .trip-panel {
   background: var(--color-surface);
   border: 2px solid var(--color-border-light);
-  border-radius: var(--radius-tile-large, 20px);
-  box-shadow: 0 4px 0 0 var(--shadow-anchor-light);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
   padding: 16px;
 }
 
