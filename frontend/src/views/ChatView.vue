@@ -344,19 +344,22 @@ onActivated(() => {
 
 <style scoped>
 .chat-page {
-  max-width: 940px;
-  margin: auto;
+  /* 外层 el-main 已为侧栏、顶栏和内边距留出空间。 */
+  width: 100%;
+  max-width: 1280px;
+  height: 100%;
+  margin-inline: auto;
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
-  height: calc(100vh - 40px);
-  height: calc(100dvh - 40px);
   background: var(--color-bg);
 }
 
 .chat-container {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
-  padding: 16px 16px 20px;
+  padding: 12px 12px 20px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -386,7 +389,10 @@ onActivated(() => {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  max-width: 72%;
+  width: 100%;
+  min-width: 0;
+  max-width: min(82%, 800px);
+  overflow-wrap: anywhere;
   gap: 6px;
 }
 .msg.user .msg-body { align-items: flex-end; }
@@ -419,7 +425,7 @@ onActivated(() => {
   width: fit-content;
   max-width: 100%;
   word-break: break-word;
-  font-size: 14px;
+  font-size: clamp(14px, 1.4cqw, 16px);
   line-height: 1.6;
 }
 .user .bubble {
@@ -442,6 +448,7 @@ onActivated(() => {
   padding: 12px 14px;
   border: 1px solid var(--color-border);
   width: 100%;
+  max-width: 500px;
   box-sizing: border-box;
   font-size: 13px;
   box-shadow: 0 1px 4px rgba(0,0,0,0.05);
@@ -493,6 +500,7 @@ onActivated(() => {
 
 /* 快捷操作 — 咨询卡片 */
 .quick-actions {
+  flex: none;
   display: flex;
   gap: 10px;
   padding: 0 12px 10px;
@@ -524,7 +532,7 @@ onActivated(() => {
 }
 
 .chat-image {
-  max-width: 200px;
+  max-width: min(200px, 100%);
   max-height: 200px;
   border-radius: 12px;
   object-fit: cover;
@@ -534,11 +542,12 @@ onActivated(() => {
 
 /* 输入区 */
 .chat-input {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 10px 12px 12px;
-  margin: 0 12px 12px;
+  margin: 0 12px;
   background: var(--color-surface);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
@@ -563,7 +572,7 @@ onActivated(() => {
   color: var(--color-primary);
 }
 .img-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.chat-text-input { flex: 1; }
+.chat-text-input { flex: 1; min-width: 0; }
 .send-btn {
   flex-shrink: 0;
   min-width: 72px;
@@ -604,14 +613,19 @@ onActivated(() => {
   100% { background-position: -200% 0; }
 }
 
-/* 移动端适配 */
-@media (max-width: 768px) {
-  .chat-page {
-    height: calc(100dvh - var(--topbar-height) - 24px);
-  }
+@container (min-width: 1000px) {
+  .avatar { width: 38px; height: 38px; font-size: 14px; }
+  .quick-text { font-size: 14px; }
+  .chat-text-input :deep(input) { font-size: 16px; }
+}
+
+/* 窄窗口即使保留桌面侧栏也能收紧两侧间距 */
+@container (max-width: 740px) {
   .chat-input { margin: 0; padding: 8px; gap: 6px; }
   .chat-container, .quick-actions { padding-inline: 0; }
-  .msg-body { max-width: 85%; }
+  .msg-body { max-width: min(88%, calc(100% - 40px)); }
+}
+@container (max-width: 480px) {
   .card-fields { grid-template-columns: 1fr; }
   .card-actions { gap: 6px; }
   .card-actions .el-button { flex: 1; }
